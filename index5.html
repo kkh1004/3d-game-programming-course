@@ -1,0 +1,1138 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="icon" type="image/png" href="img/favicon.png">
+<title>공지 메일 작성기 · 연성대학교 게임콘텐츠과</title>
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+<style>
+  :root{
+    --bg:#07070c;
+    --surface:rgba(255,255,255,.045);
+    --surface-hover:rgba(255,255,255,.07);
+    --stroke:rgba(255,255,255,.1);
+    --text:#f2f3f7;
+    --muted:#9297ab;
+    --dim:#6a6f83;
+    --a1:#7c5cff;
+    --a2:#22d3ee;
+    --a3:#ff5c9d;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{
+    background:var(--bg);
+    color:var(--text);
+    font-family:'Pretendard','Pretendard Variable',-apple-system,BlinkMacSystemFont,'Apple SD Gothic Neo','Malgun Gothic','Segoe UI',Roboto,sans-serif;
+    line-height:1.65;
+    -webkit-font-smoothing:antialiased;
+    overflow-x:hidden;
+  }
+  .bg-glow{position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden}
+  .bg-glow::before,.bg-glow::after{
+    content:'';position:absolute;border-radius:50%;filter:blur(120px);opacity:.3;
+  }
+  .bg-glow::before{width:600px;height:600px;background:var(--a1);top:-260px;left:-200px}
+  .bg-glow::after{width:520px;height:520px;background:var(--a2);top:80px;right:-220px;opacity:.18}
+  .wrap{position:relative;z-index:1;max-width:1180px;margin:0 auto;padding:0 24px}
+
+  header.app-header{padding:72px 0 40px}
+  .eyebrow{
+    display:inline-flex;align-items:center;gap:9px;
+    font-size:13px;letter-spacing:.06em;color:var(--muted);
+    border:1px solid var(--stroke);background:var(--surface);
+    padding:7px 15px;border-radius:100px;margin-bottom:22px;
+  }
+  .dot{width:6px;height:6px;border-radius:50%;background:var(--a2);box-shadow:0 0 10px var(--a2)}
+  h1{
+    font-size:clamp(2rem,4.4vw,2.8rem);
+    font-weight:800;letter-spacing:-.03em;margin-bottom:14px;
+  }
+  h1 .grad{
+    background:linear-gradient(105deg,var(--a2) 0%,var(--a1) 55%,var(--a3) 100%);
+    -webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent;
+  }
+  .lede{color:var(--muted);max-width:640px;font-size:1rem}
+
+  .notice-box{
+    margin-top:18px;border:1px solid rgba(255,92,157,.4);background:rgba(255,92,157,.08);
+    color:#ffd8e6;font-size:12.5px;line-height:1.7;padding:12px 16px;border-radius:12px;
+    max-width:760px;
+  }
+  .notice-box code{background:rgba(0,0,0,.25);padding:1px 6px;border-radius:5px;font-size:12px}
+
+  main.composer{
+    display:grid;grid-template-columns:380px 1fr;gap:20px;
+    padding-bottom:80px;align-items:start;
+  }
+  .panel{
+    border:1px solid var(--stroke);background:var(--surface);
+    border-radius:20px;padding:26px;
+  }
+
+  .field-group{margin-bottom:22px}
+  .field-group:last-of-type{margin-bottom:26px}
+  .field-label{
+    display:block;font-size:13px;font-weight:650;letter-spacing:.01em;
+    color:#d3d7e4;margin-bottom:10px;
+  }
+  .field-label .opt{color:var(--dim);font-weight:500;font-size:12px}
+
+  .seg-group{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+  .seg-btn{
+    font-family:inherit;font-size:13.5px;font-weight:600;color:var(--muted);
+    border:1px solid var(--stroke);background:rgba(255,255,255,.03);
+    padding:11px 6px;border-radius:11px;cursor:pointer;transition:.2s;
+  }
+  .seg-btn:hover{color:var(--text);border-color:rgba(124,92,255,.4)}
+  .seg-btn.active{
+    color:#fff;border-color:transparent;
+    background:linear-gradient(135deg,var(--a1),var(--a2));
+  }
+
+  .chip-group{display:flex;flex-wrap:wrap;gap:8px}
+  .chip-btn{
+    font-family:inherit;font-size:13px;font-weight:600;color:var(--muted);
+    border:1px solid var(--stroke);background:rgba(255,255,255,.03);
+    padding:8px 14px;border-radius:100px;cursor:pointer;transition:.2s;
+  }
+  .chip-btn:hover{color:var(--text);border-color:rgba(34,211,238,.4)}
+  .chip-btn.active{
+    color:#0b0b12;border-color:transparent;font-weight:700;
+    background:linear-gradient(135deg,var(--a2),var(--a1));
+  }
+
+  .text-input{
+    width:100%;font-family:inherit;font-size:14px;color:var(--text);
+    background:rgba(255,255,255,.04);border:1px solid var(--stroke);
+    border-radius:11px;padding:12px 14px;transition:border-color .2s,background .2s;
+  }
+  .text-input::placeholder{color:var(--dim)}
+  .text-input:focus{
+    outline:none;border-color:rgba(124,92,255,.55);background:rgba(255,255,255,.06);
+  }
+  input[type="date"].text-input{color-scheme:dark}
+
+  /* ---------- ADDRESS BOOK / EMAIL PICKER ---------- */
+  .addr-panel{
+    border:1px solid var(--stroke);border-radius:14px;padding:14px;
+    background:rgba(255,255,255,.03);
+  }
+  .addr-add-card{
+    border:1px solid var(--stroke);border-radius:12px;padding:12px;
+    background:rgba(255,255,255,.025);margin-bottom:12px;
+  }
+  .addr-toggle-btn{
+    font-family:inherit;font-size:12.5px;font-weight:650;color:var(--a2);
+    background:none;border:none;cursor:pointer;padding:4px 2px;
+  }
+  .addr-toggle-btn:hover{text-decoration:underline}
+  .addr-add-card .addr-add-row{margin-bottom:0;margin-top:10px}
+  .addr-add-row{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+  .addr-add-row input:not(.email-local):not(.email-domain-custom),
+  .addr-add-row select:not(.email-domain){flex:1 1 90px;min-width:0}
+  .addr-add-row input,.addr-add-row select{
+    font-family:inherit;font-size:13px;color:var(--text);
+    background:rgba(255,255,255,.05);border:1px solid var(--stroke);
+    border-radius:9px;padding:9px 10px;
+  }
+  .addr-add-row select,.email-picker select{
+    background-color:#1c1d24;color-scheme:dark;cursor:pointer;
+  }
+  .addr-add-row select option,.email-picker select option{
+    background-color:#1c1d24;color:var(--text);
+  }
+  .addr-add-row input:focus,.addr-add-row select:focus,
+  .email-picker input:focus,.email-picker select:focus{
+    outline:none;border-color:rgba(124,92,255,.6);
+  }
+  .email-picker{display:flex;align-items:center;gap:6px;flex:1 1 230px;min-width:0}
+  .email-picker .email-local{flex:1 1 90px;min-width:0}
+  .email-picker .at-sign{color:var(--dim);font-weight:700;flex-shrink:0}
+  .email-picker .email-domain{flex:0 0 112px}
+  .email-picker .email-domain-custom{flex:1 1 100px;min-width:0}
+  .addr-add-btn{
+    flex:0 0 auto;font-family:inherit;font-size:13px;font-weight:700;color:#0b0b12;
+    background:linear-gradient(135deg,var(--a2),var(--a1));border:none;
+    border-radius:9px;padding:9px 14px;cursor:pointer;
+  }
+  .addr-list{
+    max-height:230px;overflow-y:auto;display:flex;flex-direction:column;gap:6px;
+    padding-right:4px;margin-bottom:10px;
+  }
+  .addr-row{
+    display:flex;align-items:center;gap:8px;font-size:13px;
+    padding:7px 9px;border-radius:8px;background:rgba(255,255,255,.03);
+  }
+  .addr-row input[type="checkbox"]{accent-color:var(--a1);flex-shrink:0}
+  .addr-email{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#d3d7e4}
+  .addr-email b{color:var(--text);font-weight:600}
+  .addr-remove{
+    flex-shrink:0;cursor:pointer;color:var(--dim);border:none;background:none;
+    font-size:15px;line-height:1;padding:2px 4px;border-radius:6px;
+  }
+  .addr-remove:hover{color:#ff9ec4;background:rgba(255,92,157,.12)}
+  .addr-empty{color:var(--dim);font-size:12.5px;padding:8px 4px}
+
+  /* ---------- PREVIEW ---------- */
+  .preview-panel{padding:20px;display:flex;flex-direction:column;gap:16px}
+
+  .auth-bar{
+    display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;
+    border:1px solid var(--stroke);background:rgba(255,255,255,.04);
+    border-radius:12px;padding:10px 14px;font-size:12.5px;
+  }
+  .auth-status{color:var(--muted)}
+  .auth-status.connected{color:#8ef0c5}
+  .auth-actions{display:flex;gap:8px}
+  .auth-btn{
+    font-family:inherit;font-size:12.5px;font-weight:650;color:var(--text);
+    border:1px solid var(--stroke);background:rgba(255,255,255,.05);
+    padding:7px 13px;border-radius:100px;cursor:pointer;transition:.2s;
+  }
+  .auth-btn:hover{border-color:rgba(124,92,255,.45);background:rgba(255,255,255,.09)}
+
+  .preview-toolbar{
+    display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;
+    padding:4px 6px;
+  }
+  .toolbar-group{display:flex;gap:6px}
+  .toolbar-group button{
+    width:34px;height:34px;border-radius:9px;cursor:pointer;
+    border:1px solid var(--stroke);background:rgba(255,255,255,.04);color:var(--text);
+    font-family:inherit;font-size:14px;transition:.2s;
+  }
+  .toolbar-group button:hover{border-color:rgba(124,92,255,.45);background:rgba(255,255,255,.08)}
+  .toolbar-hint{font-size:12px;color:var(--dim)}
+
+  .mail-card{
+    background:#f7f7fa;color:#1c1d24;border-radius:16px;overflow:hidden;
+    box-shadow:0 20px 50px rgba(0,0,0,.35);
+    border:2px solid transparent;transition:border-color .2s;
+  }
+  .mail-card:focus-within{border-color:var(--a1)}
+  .mail-meta{padding:20px 24px;border-bottom:1px solid #e4e4ea;background:#eeeef4}
+  .meta-row{display:flex;align-items:center;gap:12px;font-size:13.5px}
+  .meta-row + .meta-row{margin-top:10px}
+  .meta-k{width:64px;flex-shrink:0;color:#7b7d8c;font-weight:600;font-size:12.5px;letter-spacing:.03em}
+  .meta-v{color:#33343d;font-weight:600}
+  .subject-input{
+    flex:1;font-family:inherit;font-size:15px;font-weight:700;color:#1c1d24;
+    border:none;background:transparent;padding:2px 0;
+  }
+  .subject-input{border-bottom:1px solid transparent;transition:border-color .2s}
+  .subject-input:focus{outline:none;border-bottom-color:var(--a1)}
+
+  .recipient-chips{display:flex;flex-wrap:wrap;gap:6px;flex:1}
+  .recipient-chip{
+    display:inline-flex;align-items:center;gap:6px;
+    background:#eef0f5;border:1px solid #d7dae2;color:#33343d;
+    font-size:12.5px;font-weight:600;padding:4px 6px 4px 10px;border-radius:100px;
+  }
+  .recipient-chip button{
+    border:none;background:rgba(0,0,0,.08);color:#5c5e6b;border-radius:50%;
+    width:16px;height:16px;font-size:11px;line-height:1;cursor:pointer;
+    display:flex;align-items:center;justify-content:center;flex-shrink:0;
+  }
+  .recipient-chip button:hover{background:rgba(255,92,157,.25);color:#c23162}
+  .recipient-empty{color:#9297ab;font-size:12.5px}
+
+  .mail-body{
+    padding:30px 28px 36px;font-size:15.5px;line-height:1.85;color:#25262e;
+    min-height:320px;
+  }
+  .mail-body:focus{outline:none;box-shadow:inset 0 0 0 2px rgba(124,92,255,.45)}
+  .mail-body p{margin-bottom:18px;white-space:pre-wrap}
+  .mail-body p:last-child{margin-bottom:0}
+
+  .action-row{display:flex;gap:10px;flex-wrap:wrap}
+  .ghost-btn{
+    font-family:inherit;font-size:13.5px;font-weight:650;color:var(--text);
+    border:1px solid var(--stroke);background:rgba(255,255,255,.04);
+    padding:11px 18px;border-radius:11px;cursor:pointer;transition:.2s;
+  }
+  .ghost-btn:hover{border-color:rgba(34,211,238,.45);background:rgba(255,255,255,.08)}
+  .ghost-btn.danger:hover{border-color:rgba(255,92,157,.5);color:#ff9ec4}
+  .ghost-btn.send-btn{
+    color:#0b0b12;font-weight:750;border-color:transparent;
+    background:linear-gradient(135deg,var(--a3),var(--a1));
+  }
+  .ghost-btn.send-btn:hover{filter:brightness(1.08);box-shadow:0 10px 26px rgba(255,92,157,.25)}
+  .ghost-btn:disabled{opacity:.45;cursor:not-allowed;filter:none;box-shadow:none;transform:none}
+
+  .send-btn-big{
+    width:100%;font-family:inherit;font-size:17px;font-weight:800;color:#0b0b12;
+    background:linear-gradient(135deg,var(--a3),var(--a1));
+    border:none;border-radius:14px;padding:20px;cursor:pointer;
+    transition:transform .15s,box-shadow .15s;
+  }
+  .send-btn-big:hover{transform:translateY(-1px);box-shadow:0 14px 34px rgba(255,92,157,.3)}
+  .send-btn-big:disabled{opacity:.4;cursor:not-allowed;transform:none;box-shadow:none}
+
+  .client-id-status{font-size:12px;color:var(--dim)}
+  .client-id-status.ok{color:#8ef0c5}
+  .client-id-status.missing{color:#ff9ec4;font-weight:650}
+
+  .client-id-panel{
+    display:flex;gap:8px;flex-wrap:wrap;align-items:center;
+    border:1px solid var(--stroke);background:rgba(255,255,255,.03);
+    border-radius:12px;padding:12px;
+  }
+  .client-id-panel .text-input{flex:1 1 240px}
+  .client-id-actions{display:flex;gap:8px;flex-shrink:0}
+
+  .modal-overlay{
+    position:fixed;inset:0;z-index:100;background:rgba(0,0,0,.6);
+    display:flex;align-items:center;justify-content:center;padding:20px;
+  }
+  .modal-box{
+    background:#16161f;border:1px solid var(--stroke);border-radius:18px;
+    max-width:560px;width:100%;max-height:80vh;overflow-y:auto;padding:26px;
+    box-shadow:0 24px 60px rgba(0,0,0,.5);
+  }
+  .modal-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;gap:12px}
+  .modal-header h3{font-size:1.1rem;font-weight:750}
+  .modal-close{
+    width:30px;height:30px;flex-shrink:0;border-radius:9px;border:1px solid var(--stroke);
+    background:rgba(255,255,255,.05);color:var(--text);cursor:pointer;font-size:16px;
+  }
+  .modal-close:hover{background:rgba(255,255,255,.1)}
+  .modal-steps{padding-left:20px;display:flex;flex-direction:column;gap:11px;font-size:13.5px;color:#d3d7e4;line-height:1.7}
+  .modal-steps code{background:rgba(255,255,255,.08);padding:1px 6px;border-radius:5px;font-size:12.5px}
+
+  .toast{
+    position:fixed;left:50%;bottom:28px;transform:translate(-50%,20px);
+    background:#16161f;border:1px solid rgba(124,92,255,.4);color:var(--text);
+    font-size:13.5px;font-weight:600;padding:12px 20px;border-radius:100px;
+    box-shadow:0 12px 30px rgba(0,0,0,.4);
+    opacity:0;pointer-events:none;transition:opacity .25s,transform .25s;
+    z-index:80;max-width:min(90vw,420px);text-align:center;
+  }
+  .toast.show{opacity:1;transform:translate(-50%,0)}
+
+  footer{
+    padding:40px 0 60px;border-top:1px solid var(--stroke);
+    color:var(--dim);font-size:.85rem;
+    display:flex;justify-content:space-between;gap:14px;flex-wrap:wrap;
+    position:relative;z-index:1;
+  }
+
+  @media (max-width:900px){
+    main.composer{grid-template-columns:1fr}
+  }
+  @media (max-width:560px){
+    header.app-header{padding:56px 0 32px}
+    .panel{padding:20px}
+    .seg-group{grid-template-columns:1fr 1fr}
+    .mail-body{padding:22px 18px 28px;font-size:15px}
+  }
+</style>
+</head>
+<body>
+<div class="bg-glow"></div>
+
+<header class="wrap app-header">
+  <div class="eyebrow"><span class="dot"></span>연성대학교 · 게임콘텐츠과</div>
+  <h1>공지 메일 <span class="grad">작성기</span></h1>
+  <p class="lede">공지 유형과 대상을 선택하면 기본 문구가 자동으로 채워집니다. 오른쪽 미리보기에서 내용을 자유롭게 수정한 뒤 복사하거나 메일 앱으로 바로 여세요.</p>
+  <div class="notice-box" id="setupNotice" style="display:none">
+    ⚠ Client ID가 설정되지 않아 메일 전송이 비활성화되어 있습니다. 아래 "설정 방법 보기"를 참고해 발급받은 뒤 "Client ID 변경"으로 등록해 주세요.
+  </div>
+</header>
+
+<main class="wrap composer">
+  <section class="panel options-panel">
+    <div class="field-group">
+      <label class="field-label">공지 유형</label>
+      <div class="seg-group" data-role="type">
+        <button type="button" class="seg-btn active" data-value="class">수업관련</button>
+        <button type="button" class="seg-btn" data-value="event">행사관련</button>
+        <button type="button" class="seg-btn" data-value="admin">학사관련</button>
+      </div>
+    </div>
+
+    <div class="field-group">
+      <label class="field-label">대상</label>
+      <div class="chip-group" data-role="target">
+        <button type="button" class="chip-btn" data-value="1학년">1학년</button>
+        <button type="button" class="chip-btn" data-value="2학년">2학년</button>
+        <button type="button" class="chip-btn" data-value="3학년">3학년</button>
+        <button type="button" class="chip-btn active" data-value="전체">전체</button>
+        <button type="button" class="chip-btn" data-value="전체교수">전체교수</button>
+        <button type="button" class="chip-btn" data-value="전임교수">전임교수</button>
+        <button type="button" class="chip-btn" data-value="직접입력">직접입력</button>
+      </div>
+      <input type="text" id="targetCustom" class="text-input" placeholder="예: 게임 동아리 회원 여러분" style="display:none;margin-top:10px">
+
+      <div id="directEmailSection" style="display:none;margin-top:10px">
+        <button type="button" class="addr-toggle-btn" id="directEmailToggle">+ 받는사람 이메일 추가</button>
+        <div class="addr-add-row" id="directEmailForm" style="display:none">
+          <div class="email-picker" id="directEmailPicker">
+            <input type="text" class="email-local" placeholder="아이디">
+            <span class="at-sign">@</span>
+            <select class="email-domain">
+              <option value="naver.com">naver.com</option>
+              <option value="gmail.com">gmail.com</option>
+              <option value="__custom__">직접입력</option>
+            </select>
+            <input type="text" class="email-domain-custom" placeholder="도메인" style="display:none">
+          </div>
+          <button type="button" class="addr-add-btn" id="directEmailAddBtn">추가</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="field-group" id="addrSection">
+      <label class="field-label">받는사람 주소록 <span class="opt">(현재 대상 기준)</span></label>
+      <div class="addr-panel">
+        <div class="addr-add-card">
+          <button type="button" class="addr-toggle-btn" id="addrAddToggle">+ 새 주소 추가</button>
+          <div class="addr-add-row" id="addrAddForm" style="display:none">
+            <div class="email-picker" id="addrEmailPicker">
+              <input type="text" class="email-local" placeholder="아이디">
+              <span class="at-sign">@</span>
+              <select class="email-domain">
+                <option value="naver.com">naver.com</option>
+                <option value="gmail.com">gmail.com</option>
+                <option value="__custom__">직접입력</option>
+              </select>
+              <input type="text" class="email-domain-custom" placeholder="도메인" style="display:none">
+            </div>
+            <input type="text" id="addrName" placeholder="이름(선택)">
+            <select id="addrGroup">
+              <option value="1학년">1학년</option>
+              <option value="2학년">2학년</option>
+              <option value="3학년">3학년</option>
+              <option value="전임교수">전임교수</option>
+              <option value="전체교수">전체교수</option>
+            </select>
+            <button type="button" class="addr-add-btn" id="addrAddBtn">추가</button>
+          </div>
+        </div>
+        <div class="addr-list" id="addrList"></div>
+      </div>
+    </div>
+
+    <div class="field-group">
+      <label class="field-label" for="deadlineInput">마감일자 <span class="opt">(선택)</span></label>
+      <input type="date" id="deadlineInput" class="text-input">
+    </div>
+
+    <input type="text" id="recipientInput" style="display:none" placeholder="student1@yeonsung.ac.kr, student2@yeonsung.ac.kr">
+  </section>
+
+  <section class="panel preview-panel">
+    <div class="auth-bar">
+      <span class="auth-status" id="authStatus">Google 계정 로그인이 필요합니다</span>
+      <div class="auth-actions">
+        <button type="button" class="auth-btn" id="signInBtn">Google 로그인</button>
+      </div>
+    </div>
+
+    <div class="preview-toolbar">
+      <div class="toolbar-group">
+        <button type="button" data-cmd="bold" title="굵게"><b>B</b></button>
+        <button type="button" data-cmd="italic" title="기울임"><i>I</i></button>
+        <button type="button" data-cmd="underline" title="밑줄"><u>U</u></button>
+        <button type="button" data-cmd="insertUnorderedList" title="목록">•</button>
+      </div>
+      <div class="toolbar-hint">미리보기 영역은 클릭해서 자유롭게 수정할 수 있습니다</div>
+    </div>
+
+    <div class="mail-card">
+      <div class="mail-meta">
+        <div class="meta-row"><span class="meta-k">대상</span><span class="meta-v" id="metaTo">전체</span></div>
+        <div class="meta-row"><span class="meta-k">받는사람</span><div class="recipient-chips" id="recipientChips"></div></div>
+        <div class="meta-row"><span class="meta-k">제목</span><input type="text" id="subjectInput" class="subject-input"></div>
+      </div>
+      <div class="mail-body" id="mailBody" contenteditable="true"></div>
+    </div>
+
+    <div class="action-row">
+      <button type="button" id="copyBtn" class="ghost-btn">클립보드에 복사</button>
+      <button type="button" id="mailtoBtn" class="ghost-btn">메일 앱으로 열기</button>
+      <button type="button" id="resetBtn" class="ghost-btn danger">초기화</button>
+      <button type="button" id="clientIdBtn" class="ghost-btn">Client ID 변경</button>
+      <button type="button" id="helpBtn" class="ghost-btn">설정 방법 보기</button>
+    </div>
+    <div class="client-id-status" id="clientIdStatus"></div>
+    <div class="client-id-panel" id="clientIdPanel" style="display:none">
+      <input type="text" id="clientIdInput" class="text-input" placeholder="xxxxxxxxxx-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.apps.googleusercontent.com">
+      <div class="client-id-actions">
+        <button type="button" id="clientIdSaveBtn" class="addr-add-btn">저장</button>
+        <button type="button" id="clientIdCancelBtn" class="ghost-btn">취소</button>
+      </div>
+    </div>
+
+    <button type="button" id="sendBtn" class="send-btn-big" disabled>메일 전송</button>
+  </section>
+</main>
+
+<footer class="wrap">
+  <span>연성대학교 게임콘텐츠과 · 공지 메일 작성기</span>
+  <span>내부 업무용 도구</span>
+</footer>
+
+<div class="toast" id="toast"></div>
+
+<div class="modal-overlay" id="helpModalOverlay" style="display:none">
+  <div class="modal-box">
+    <div class="modal-header">
+      <h3>Google Client ID 발급 및 등록 방법</h3>
+      <button type="button" id="helpModalClose" class="modal-close">×</button>
+    </div>
+    <ol class="modal-steps">
+      <li><b>Google Cloud Console</b>(console.cloud.google.com)에서 새 프로젝트를 만듭니다.</li>
+      <li>"API 및 서비스 &gt; 라이브러리"에서 <b>Gmail API</b>를 검색해 사용 설정합니다. (무료, 결제 계정 불필요)</li>
+      <li>"API 및 서비스 &gt; OAuth 동의 화면"에서 User Type을 <b>외부</b>로, 게시 상태는 <b>테스트</b>로 둡니다. 범위에 <code>gmail.send</code>를 추가하고, "테스트 사용자"에 실제 사용할 Gmail 주소를 등록합니다.</li>
+      <li>"API 및 서비스 &gt; 사용자 인증 정보 &gt; 사용자 인증 정보 만들기 &gt; OAuth 클라이언트 ID"를 선택합니다. 애플리케이션 유형은 <b>웹 애플리케이션</b>으로 설정합니다.</li>
+      <li>"승인된 자바스크립트 원본"에 이 사이트 주소(<code>https://kkh1004.github.io</code>)를 추가하고 저장합니다.</li>
+      <li>생성된 <b>클라이언트 ID</b>(<code>...apps.googleusercontent.com</code>로 끝나는 문자열)를 복사합니다.</li>
+      <li>이 화면의 <b>"Client ID 변경"</b> 버튼을 눌러 복사한 값을 붙여넣고 저장하면 바로 사용할 수 있습니다.</li>
+    </ol>
+  </div>
+</div>
+
+<script>
+(function(){
+  /* ============================================================
+   * Google OAuth Client ID — 기본값은 아래 상수지만, 화면의 "Client ID 변경"
+   * 버튼으로 브라우저(localStorage)에 다른 값을 저장하면 그 값이 우선 사용됩니다.
+   * 발급 절차는 화면의 "설정 방법 보기" 버튼에서 확인할 수 있습니다.
+   * ============================================================ */
+  var GOOGLE_CLIENT_ID_DEFAULT = '183368723562-7k4ppdqauu3tv9ci108901m1matr0hu5.apps.googleusercontent.com';
+  var CLIENT_ID_KEY = 'noticeGoogleClientId_v1';
+
+  function getStoredClientId(){
+    try { return localStorage.getItem(CLIENT_ID_KEY) || ''; } catch(e){ return ''; }
+  }
+  function setStoredClientId(id){
+    try {
+      if(id) localStorage.setItem(CLIENT_ID_KEY, id);
+      else localStorage.removeItem(CLIENT_ID_KEY);
+    } catch(e){}
+  }
+  function getClientId(){
+    return getStoredClientId() || GOOGLE_CLIENT_ID_DEFAULT;
+  }
+
+  var TYPE_LABELS = { class:'수업공지', event:'행사공지', admin:'학사공지' };
+  var TYPE_DEFAULT_TITLE = { class:'수업 관련 안내', event:'행사 안내', admin:'학사 관련 안내' };
+  var TYPE_INTRO2 = {
+    class:'3D게임프로그래밍 담당 김강호 교수입니다.',
+    event:'게임콘텐츠과입니다.',
+    admin:'게임콘텐츠과입니다.'
+  };
+  var TYPE_CLOSING = {
+    class:'수업 관련 문의사항은 언제든지 이메일로 연락 주시기 바랍니다.\n\n감사합니다.\n게임콘텐츠과 김강호 드림',
+    event:'많은 관심과 참여 부탁드립니다.\n\n감사합니다.\n게임콘텐츠과 드림',
+    admin:'자세한 사항은 학과 사무실로 문의해 주시기 바랍니다.\n\n감사합니다.\n게임콘텐츠과 드림'
+  };
+  var TYPE_DEFAULT_DETAIL = {
+    class:'다음 수업 일정 및 준비물에 대해 아래와 같이 안내드립니다.\n\n[여기에 구체적인 수업 관련 내용을 입력해 주세요]',
+    event:'게임콘텐츠과에서 진행하는 행사를 아래와 같이 안내드립니다.\n\n[행사명 · 일시 · 장소 등 구체적인 내용을 입력해 주세요]',
+    admin:'학사 일정과 관련하여 아래와 같이 안내드립니다.\n\n[구체적인 학사 안내 내용을 입력해 주세요]'
+  };
+  var TARGET_GREETING = {
+    '1학년':'게임콘텐츠과 1학년 학생 여러분',
+    '2학년':'게임콘텐츠과 2학년 학생 여러분',
+    '3학년':'게임콘텐츠과 3학년 학생 여러분',
+    '전체':'게임콘텐츠과 학생 여러분',
+    '전체교수':'전체교수님',
+    '전임교수':'전임교수님'
+  };
+  var ADDR_GROUPS = ['1학년','2학년','3학년','전임교수','전체교수'];
+  var ADDR_KEY = 'noticeAddressBook_v1';
+
+  var state = { type:'class', target:'전체' };
+  var dirty = false;
+  var addressBook = loadAddressBook();
+
+  var typeGroup = document.querySelector('[data-role="type"]');
+  var targetGroup = document.querySelector('[data-role="target"]');
+  var targetCustom = document.getElementById('targetCustom');
+  var directEmailSection = document.getElementById('directEmailSection');
+  var directEmailToggle = document.getElementById('directEmailToggle');
+  var directEmailForm = document.getElementById('directEmailForm');
+  var directEmailPicker = document.getElementById('directEmailPicker');
+  var deadlineInput = document.getElementById('deadlineInput');
+  var recipientInput = document.getElementById('recipientInput');
+  var subjectInput = document.getElementById('subjectInput');
+  var metaTo = document.getElementById('metaTo');
+  var mailBody = document.getElementById('mailBody');
+  var toast = document.getElementById('toast');
+  var addrSection = document.getElementById('addrSection');
+  var addrList = document.getElementById('addrList');
+  var addrAddToggle = document.getElementById('addrAddToggle');
+  var addrAddForm = document.getElementById('addrAddForm');
+  var addrEmailPicker = document.getElementById('addrEmailPicker');
+  var addrName = document.getElementById('addrName');
+  var addrGroupSelect = document.getElementById('addrGroup');
+  var authStatus = document.getElementById('authStatus');
+  var signInBtn = document.getElementById('signInBtn');
+  var sendBtn = document.getElementById('sendBtn');
+
+  function updateClientIdStatus(){
+    var id = getClientId();
+    var statusEl = document.getElementById('clientIdStatus');
+    var noticeEl = document.getElementById('setupNotice');
+    if(id){
+      statusEl.textContent = 'Client ID 설정됨 (' + id.slice(0, 18) + '…)';
+      statusEl.className = 'client-id-status ok';
+      noticeEl.style.display = 'none';
+    } else {
+      statusEl.textContent = '⚠ Client ID가 설정되지 않았습니다';
+      statusEl.className = 'client-id-status missing';
+      noticeEl.style.display = 'block';
+    }
+  }
+
+  document.getElementById('clientIdBtn').addEventListener('click', function(){
+    var panel = document.getElementById('clientIdPanel');
+    var isHidden = panel.style.display === 'none' || !panel.style.display;
+    panel.style.display = isHidden ? 'flex' : 'none';
+    if(isHidden) document.getElementById('clientIdInput').value = getClientId();
+  });
+
+  document.getElementById('clientIdSaveBtn').addEventListener('click', function(){
+    var val = document.getElementById('clientIdInput').value.trim();
+    setStoredClientId(val);
+    tokenClient = null;
+    accessToken = null;
+    signedInEmail = null;
+    updateAuthUI();
+    updateClientIdStatus();
+    document.getElementById('clientIdPanel').style.display = 'none';
+    showToast(val ? 'Client ID가 저장되었습니다' : '기본 Client ID로 되돌렸습니다');
+    initGoogleAuth();
+  });
+
+  document.getElementById('clientIdCancelBtn').addEventListener('click', function(){
+    document.getElementById('clientIdPanel').style.display = 'none';
+  });
+
+  document.getElementById('helpBtn').addEventListener('click', function(){
+    document.getElementById('helpModalOverlay').style.display = 'flex';
+  });
+  function closeHelpModal(){
+    document.getElementById('helpModalOverlay').style.display = 'none';
+  }
+  document.getElementById('helpModalClose').addEventListener('click', closeHelpModal);
+  document.getElementById('helpModalOverlay').addEventListener('click', function(e){
+    if(e.target === this) closeHelpModal();
+  });
+
+  function showToast(msg){
+    toast.textContent = msg;
+    toast.classList.add('show');
+    setTimeout(function(){ toast.classList.remove('show'); }, 2200);
+  }
+
+  /* ---------- 이메일 입력기 (아이디 @ 도메인선택/직접입력) ---------- */
+  function wireEmailPicker(root){
+    var sel = root.querySelector('.email-domain');
+    var custom = root.querySelector('.email-domain-custom');
+    sel.addEventListener('change', function(){
+      custom.style.display = sel.value === '__custom__' ? 'inline-block' : 'none';
+      if(sel.value === '__custom__') custom.focus();
+    });
+  }
+  function getEmailPickerValue(root){
+    var local = root.querySelector('.email-local').value.trim();
+    var sel = root.querySelector('.email-domain');
+    var domain = sel.value === '__custom__' ? root.querySelector('.email-domain-custom').value.trim() : sel.value;
+    if(!local || !domain) return null;
+    var email = local + '@' + domain;
+    return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ? email : null;
+  }
+  function clearEmailPicker(root){
+    root.querySelector('.email-local').value = '';
+    root.querySelector('.email-domain').value = 'naver.com';
+    root.querySelector('.email-domain-custom').value = '';
+    root.querySelector('.email-domain-custom').style.display = 'none';
+  }
+  wireEmailPicker(addrEmailPicker);
+  wireEmailPicker(directEmailPicker);
+
+  function toggleCollapsible(toggleBtn, form, openLabel, closeLabel){
+    toggleBtn.addEventListener('click', function(){
+      var isHidden = form.style.display === 'none' || !form.style.display;
+      form.style.display = isHidden ? 'flex' : 'none';
+      toggleBtn.textContent = isHidden ? closeLabel : openLabel;
+    });
+  }
+  toggleCollapsible(addrAddToggle, addrAddForm, '+ 새 주소 추가', '− 새 주소 입력 접기');
+  toggleCollapsible(directEmailToggle, directEmailForm, '+ 받는사람 이메일 추가', '− 접기');
+
+  /* ---------- 유형 / 대상 선택 ---------- */
+  function selectSeg(group, value){
+    Array.prototype.forEach.call(group.querySelectorAll('button'), function(btn){
+      btn.classList.toggle('active', btn.dataset.value === value);
+    });
+  }
+
+  typeGroup.addEventListener('click', function(e){
+    var btn = e.target.closest('button');
+    if(!btn) return;
+    if(dirty){
+      var ok = window.confirm('공지 유형을 변경하면 기존에 작성한 내용이 삭제됩니다. 변경할까요?');
+      if(!ok) return;
+    }
+    state.type = btn.dataset.value;
+    selectSeg(typeGroup, state.type);
+    generate();
+  });
+
+  targetGroup.addEventListener('click', function(e){
+    var btn = e.target.closest('button');
+    if(!btn) return;
+    state.target = btn.dataset.value;
+    selectSeg(targetGroup, state.target);
+    var isCustom = state.target === '직접입력';
+    targetCustom.style.display = isCustom ? 'block' : 'none';
+    directEmailSection.style.display = isCustom ? 'block' : 'none';
+    if(isCustom) targetCustom.focus();
+    if(ADDR_GROUPS.indexOf(state.target) !== -1) addrGroupSelect.value = state.target;
+    renderAddressList();
+    updateMetaTo();
+    if(!dirty) generate();
+  });
+
+  targetCustom.addEventListener('input', function(){
+    updateMetaTo();
+    if(!dirty) generate();
+  });
+
+  function greetingFor(){
+    if(state.target === '직접입력'){
+      return targetCustom.value.trim() || '학생 여러분';
+    }
+    return TARGET_GREETING[state.target] || '학생 여러분';
+  }
+
+  function updateMetaTo(){
+    metaTo.textContent = state.target === '직접입력'
+      ? (targetCustom.value.trim() || '직접 입력 대상')
+      : state.target;
+  }
+
+  function toHtml(text){
+    return text.split('\n\n').map(function(para){
+      return '<p>' + para.split('\n').join('<br>') + '</p>';
+    }).join('');
+  }
+
+  function formatDate(iso){
+    var d = new Date(iso + 'T00:00:00');
+    if(isNaN(d.getTime())) return '';
+    return d.getFullYear() + '년 ' + (d.getMonth() + 1) + '월 ' + d.getDate() + '일';
+  }
+
+  function buildSubject(){
+    return '[' + TYPE_LABELS[state.type] + '] ' + TYPE_DEFAULT_TITLE[state.type];
+  }
+
+  function buildBodyBase(){
+    var greeting = greetingFor();
+    return '안녕하세요, ' + greeting + '.\n' + TYPE_INTRO2[state.type] +
+      '\n\n' + TYPE_DEFAULT_DETAIL[state.type] + '\n\n' + TYPE_CLOSING[state.type];
+  }
+
+  function applyDeadlineLine(markDirtyFlag){
+    var existing = document.getElementById('deadlineLine');
+    if(deadlineInput.value){
+      var text = '※ 마감일은 ' + formatDate(deadlineInput.value) + '까지입니다.';
+      if(existing){
+        existing.textContent = text;
+      } else {
+        var p = document.createElement('p');
+        p.id = 'deadlineLine';
+        p.textContent = text;
+        if(mailBody.lastElementChild){
+          mailBody.insertBefore(p, mailBody.lastElementChild);
+        } else {
+          mailBody.appendChild(p);
+        }
+      }
+      if(markDirtyFlag) dirty = true;
+    } else if(existing){
+      existing.remove();
+      if(markDirtyFlag) dirty = true;
+    }
+  }
+
+  deadlineInput.addEventListener('input', function(){
+    applyDeadlineLine(true);
+  });
+
+  function generate(){
+    subjectInput.value = buildSubject();
+    mailBody.innerHTML = toHtml(buildBodyBase());
+    applyDeadlineLine(false);
+    updateMetaTo();
+    dirty = false;
+  }
+
+  document.querySelectorAll('.toolbar-group button').forEach(function(btn){
+    btn.addEventListener('click', function(){
+      mailBody.focus();
+      document.execCommand(btn.dataset.cmd, false, null);
+    });
+  });
+
+  mailBody.addEventListener('input', function(){ dirty = true; });
+  subjectInput.addEventListener('input', function(){ dirty = true; });
+
+  /* ---------- 클립보드 복사 (레거시 폴백 포함) ---------- */
+  function legacyCopy(text){
+    var ta = document.createElement('textarea');
+    ta.value = text;
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.focus();
+    ta.select();
+    var ok = false;
+    try { ok = document.execCommand('copy'); } catch(e){ ok = false; }
+    document.body.removeChild(ta);
+    return ok;
+  }
+
+  document.getElementById('copyBtn').addEventListener('click', function(){
+    var text = '제목: ' + subjectInput.value + '\n\n' + mailBody.innerText;
+    if(navigator.clipboard && navigator.clipboard.writeText){
+      navigator.clipboard.writeText(text).then(function(){
+        showToast('클립보드에 복사되었습니다');
+      }).catch(function(){
+        showToast(legacyCopy(text) ? '클립보드에 복사되었습니다' : '복사에 실패했습니다');
+      });
+    } else {
+      showToast(legacyCopy(text) ? '클립보드에 복사되었습니다' : '복사에 실패했습니다');
+    }
+  });
+
+  /* mailto — 수신자는 서로 노출되지 않도록 숨은참조(Bcc)로 전달 */
+  document.getElementById('mailtoBtn').addEventListener('click', function(){
+    var bcc = recipientInput.value.trim();
+    var url = 'mailto:?bcc=' + encodeURIComponent(bcc) +
+      '&subject=' + encodeURIComponent(subjectInput.value) +
+      '&body=' + encodeURIComponent(mailBody.innerText);
+    window.location.href = url;
+  });
+
+  document.getElementById('resetBtn').addEventListener('click', function(){
+    state = { type:'class', target:'전체' };
+    selectSeg(typeGroup, state.type);
+    selectSeg(targetGroup, state.target);
+    targetCustom.style.display = 'none';
+    targetCustom.value = '';
+    directEmailSection.style.display = 'none';
+    directEmailForm.style.display = 'none';
+    directEmailToggle.textContent = '+ 받는사람 이메일 추가';
+    clearEmailPicker(directEmailPicker);
+    addrAddForm.style.display = 'none';
+    addrAddToggle.textContent = '+ 새 주소 추가';
+    clearEmailPicker(addrEmailPicker);
+    addrName.value = '';
+    deadlineInput.value = '';
+    recipientInput.value = '';
+    renderAddressList();
+    generate();
+    showToast('초기화되었습니다');
+  });
+
+  /* ============================================================
+   * 받는사람 주소록 — 서버/DB 없이 브라우저(localStorage)에만 저장됩니다.
+   * 이 저장소는 공개 저장소이므로, 실제 학생 개인정보는 코드에 직접
+   * 적지 말고 항상 이 화면의 "추가" 기능으로만 등록해 주세요.
+   * ============================================================ */
+  function loadAddressBook(){
+    try {
+      var raw = localStorage.getItem(ADDR_KEY);
+      return raw ? JSON.parse(raw) : [];
+    } catch(e){ return []; }
+  }
+
+  function saveAddressBook(){
+    try { localStorage.setItem(ADDR_KEY, JSON.stringify(addressBook)); } catch(e){}
+  }
+
+  function currentGroups(){
+    if(state.target === '전체') return ['1학년','2학년','3학년'];
+    if(state.target === '직접입력') return [];
+    return [state.target];
+  }
+
+  function escapeHtml(s){
+    return String(s).replace(/[&<>"']/g, function(ch){
+      return { '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[ch];
+    });
+  }
+
+  function recomputeRecipientFromChecked(){
+    var ids = Array.prototype.map.call(
+      addrList.querySelectorAll('input[type="checkbox"]:checked'),
+      function(cb){ return cb.dataset.id; }
+    );
+    var emails = addressBook.filter(function(c){ return ids.indexOf(String(c.id)) !== -1; })
+      .map(function(c){ return c.email; });
+    recipientInput.value = emails.join(', ');
+    renderRecipientChips();
+  }
+
+  function renderRecipientChips(){
+    var emails = recipientInput.value.split(',').map(function(s){ return s.trim(); }).filter(Boolean);
+    var container = document.getElementById('recipientChips');
+    container.innerHTML = '';
+    if(emails.length === 0){
+      container.innerHTML = '<span class="recipient-empty">받는사람이 없습니다</span>';
+      return;
+    }
+    emails.forEach(function(email){
+      var chip = document.createElement('span');
+      chip.className = 'recipient-chip';
+      chip.innerHTML = escapeHtml(email) +
+        ' <button type="button" data-email="' + escapeHtml(email) + '" title="삭제">×</button>';
+      container.appendChild(chip);
+    });
+  }
+
+  document.getElementById('recipientChips').addEventListener('click', function(e){
+    var btn = e.target.closest('button');
+    if(!btn) return;
+    var target = btn.dataset.email;
+    var emails = recipientInput.value.split(',').map(function(s){ return s.trim(); })
+      .filter(Boolean).filter(function(e2){ return e2 !== target; });
+    recipientInput.value = emails.join(', ');
+    renderRecipientChips();
+  });
+
+  recipientInput.addEventListener('input', renderRecipientChips);
+
+  function renderAddressList(){
+    if(state.target === '직접입력'){
+      addrSection.style.display = 'none';
+      return;
+    }
+    addrSection.style.display = 'block';
+    var groups = currentGroups();
+    var matched = addressBook.filter(function(c){ return groups.indexOf(c.group) !== -1; });
+    addrList.innerHTML = '';
+    if(matched.length === 0){
+      addrList.innerHTML = '<div class="addr-empty">등록된 주소가 없습니다. 아래에서 추가해 보세요.</div>';
+    } else {
+      matched.forEach(function(c){
+        var row = document.createElement('div');
+        row.className = 'addr-row';
+        var label = c.name ? ('<b>' + escapeHtml(c.name) + '</b> · ' + escapeHtml(c.email)) : escapeHtml(c.email);
+        row.innerHTML = '<input type="checkbox" checked data-id="' + c.id + '">' +
+          '<span class="addr-email">' + label + '</span>' +
+          '<button type="button" class="addr-remove" data-id="' + c.id + '" title="삭제">×</button>';
+        addrList.appendChild(row);
+      });
+    }
+    recomputeRecipientFromChecked();
+  }
+
+  addrList.addEventListener('change', function(e){
+    if(e.target.matches('input[type="checkbox"]')) recomputeRecipientFromChecked();
+  });
+
+  addrList.addEventListener('click', function(e){
+    var btn = e.target.closest('.addr-remove');
+    if(!btn) return;
+    var id = btn.dataset.id;
+    var entry = addressBook.filter(function(c){ return String(c.id) === id; })[0];
+    var label = entry ? (entry.name ? (entry.name + '(' + entry.email + ')') : entry.email) : '이 주소';
+    if(!window.confirm(label + '를 주소록에서 삭제하시겠습니까?')) return;
+    addressBook = addressBook.filter(function(c){ return String(c.id) !== id; });
+    saveAddressBook();
+    renderAddressList();
+  });
+
+  document.getElementById('addrAddBtn').addEventListener('click', function(){
+    var email = getEmailPickerValue(addrEmailPicker);
+    if(!email){
+      showToast('올바른 이메일 형식이 아닙니다');
+      return;
+    }
+    addressBook.push({
+      id: String(Date.now()) + Math.random().toString(36).slice(2, 7),
+      email: email,
+      name: addrName.value.trim(),
+      group: addrGroupSelect.value
+    });
+    saveAddressBook();
+    clearEmailPicker(addrEmailPicker);
+    addrName.value = '';
+    renderAddressList();
+    showToast('주소가 추가되었습니다');
+  });
+
+  document.getElementById('directEmailAddBtn').addEventListener('click', function(){
+    var email = getEmailPickerValue(directEmailPicker);
+    if(!email){
+      showToast('올바른 이메일 형식이 아닙니다');
+      return;
+    }
+    var current = recipientInput.value.split(',').map(function(s){ return s.trim(); }).filter(Boolean);
+    if(current.indexOf(email) === -1) current.push(email);
+    recipientInput.value = current.join(', ');
+    renderRecipientChips();
+    clearEmailPicker(directEmailPicker);
+    showToast('받는사람에 추가되었습니다');
+  });
+
+  /* ============================================================
+   * Google 로그인 + Gmail 전송
+   * ============================================================ */
+  var tokenClient = null;
+  var accessToken = null;
+  var signedInEmail = null;
+
+  function initGoogleAuth(){
+    var clientId = getClientId();
+    if(tokenClient || !clientId) return;
+    if(!(window.google && google.accounts && google.accounts.oauth2)) return;
+    tokenClient = google.accounts.oauth2.initTokenClient({
+      client_id: clientId,
+      scope: 'https://www.googleapis.com/auth/gmail.send https://www.googleapis.com/auth/userinfo.email',
+      callback: function(resp){
+        if(resp.error){
+          showToast('로그인 실패: ' + resp.error);
+          return;
+        }
+        accessToken = resp.access_token;
+        fetchUserInfo();
+      }
+    });
+  }
+
+  function fetchUserInfo(){
+    fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
+      headers:{ Authorization:'Bearer ' + accessToken }
+    }).then(function(r){ return r.json(); }).then(function(info){
+      signedInEmail = info.email;
+      updateAuthUI();
+      showToast(signedInEmail + ' 계정으로 로그인되었습니다');
+    }).catch(function(){
+      showToast('로그인 정보를 확인하지 못했습니다');
+    });
+  }
+
+  function updateAuthUI(){
+    if(signedInEmail){
+      authStatus.textContent = signedInEmail + ' 로 로그인됨';
+      authStatus.classList.add('connected');
+      signInBtn.textContent = '다시 로그인';
+      sendBtn.disabled = false;
+    } else {
+      authStatus.textContent = 'Google 계정 로그인이 필요합니다';
+      authStatus.classList.remove('connected');
+      signInBtn.textContent = 'Google 로그인';
+      sendBtn.disabled = true;
+    }
+  }
+
+  signInBtn.addEventListener('click', function(){
+    if(!getClientId()){
+      showToast('Google Client ID가 설정되지 않았습니다. "Client ID 변경" 버튼으로 등록해 주세요.');
+      return;
+    }
+    initGoogleAuth();
+    if(!tokenClient){
+      showToast('Google 인증 스크립트를 불러오는 중입니다. 잠시 후 다시 시도해 주세요.');
+      return;
+    }
+    tokenClient.requestAccessToken({ prompt: accessToken ? '' : 'consent' });
+  });
+
+  /* ---------- RFC 2822 메시지 생성 (UTF-8, base64url) ---------- */
+  function utf8ToBase64(str){
+    var bytes = new TextEncoder().encode(str);
+    var binary = '';
+    for(var i = 0; i < bytes.length; i++){ binary += String.fromCharCode(bytes[i]); }
+    return btoa(binary);
+  }
+
+  function toBase64Url(b64){
+    return b64.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  }
+
+  function buildRawMessage(fromSelf, bccList, subject, bodyText){
+    var subjectB64 = utf8ToBase64(subject);
+    var bodyB64 = utf8ToBase64(bodyText);
+    var wrapped = bodyB64.match(/.{1,76}/g).join('\r\n');
+    var headers = [
+      'To: ' + fromSelf,
+      'Bcc: ' + bccList,
+      'Subject: =?UTF-8?B?' + subjectB64 + '?=',
+      'MIME-Version: 1.0',
+      'Content-Type: text/plain; charset="UTF-8"',
+      'Content-Transfer-Encoding: base64'
+    ];
+    var raw = headers.join('\r\n') + '\r\n\r\n' + wrapped;
+    return toBase64Url(btoa(raw));
+  }
+
+  sendBtn.addEventListener('click', function(){
+    if(!getClientId()){
+      showToast('Google Client ID 설정이 필요합니다. "Client ID 변경" 버튼으로 등록해 주세요.');
+      return;
+    }
+    if(!accessToken || !signedInEmail){
+      showToast('먼저 Google 계정으로 로그인해 주세요');
+      return;
+    }
+    var bccList = recipientInput.value.trim();
+    if(!bccList){
+      showToast('받는사람 이메일을 입력하거나 주소록에서 선택해 주세요');
+      return;
+    }
+    var count = bccList.split(',').map(function(s){ return s.trim(); }).filter(Boolean).length;
+    var ok = window.confirm(count + '명에게 메일을 발송합니다.\n제목: ' + subjectInput.value + '\n\n계속할까요?');
+    if(!ok) return;
+
+    var raw = buildRawMessage(signedInEmail, bccList, subjectInput.value, mailBody.innerText);
+    sendBtn.disabled = true;
+    sendBtn.textContent = '전송 중...';
+
+    fetch('https://gmail.googleapis.com/gmail/v1/users/me/messages/send', {
+      method: 'POST',
+      headers: {
+        'Authorization': 'Bearer ' + accessToken,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({ raw: raw })
+    }).then(function(res){
+      if(res.status === 401){
+        accessToken = null;
+        signedInEmail = null;
+        updateAuthUI();
+        throw new Error('로그인이 만료되었습니다. 다시 로그인해 주세요.');
+      }
+      if(!res.ok){
+        return res.json().then(function(err){
+          throw new Error((err.error && err.error.message) || '전송에 실패했습니다');
+        });
+      }
+      return res.json();
+    }).then(function(){
+      showToast('메일이 발송되었습니다 (' + count + '명)');
+    }).catch(function(err){
+      showToast(err.message || '전송에 실패했습니다');
+    }).finally(function(){
+      sendBtn.disabled = !(accessToken && signedInEmail);
+      sendBtn.textContent = '메일 전송';
+    });
+  });
+
+  updateAuthUI();
+  updateClientIdStatus();
+  renderAddressList();
+  generate();
+  setTimeout(initGoogleAuth, 300);
+})();
+</script>
+</body>
+</html>
