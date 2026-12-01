@@ -781,7 +781,7 @@
    *
    * 커밋 메시지 끝에도 같은 값을 (v1.1) 형식으로 붙인다.
    * ============================================================ */
-  var APP_VERSION = '1.6';
+  var APP_VERSION = '1.7';
 
   var ROLES = ['기획', '아트', '개발'];
   var INDIVIDUAL_GRADES = ['2', '3'];
@@ -887,9 +887,43 @@
     if(el) el.textContent = '현재 비밀번호 힌트: ' + currentHint();
   }
 
-  function callServer(action, payload, password, onDone){
+  /* ============================================================
+   * 여러 명이 동시에 쓸 때 화면이 거꾸로 돌아가지 않게 하는 장치 (v1.5)
+   *
+   * 서버는 요청을 한 번에 하나씩 처리하므로 데이터 자체는 안전하다.
+   * 문제는 응답이 "도착하는 순서"였다.
+   *  - 내가 학생을 옮기기 직전에 출발한 폴링 응답이 늦게 도착하면,
+   *    옮기기 전의 상태로 화면이 덮여 "내 배정이 초기화"된 것처럼 보였다.
+   *  - 빠르게 여러 번 옮기면 앞선 요청의 응답이 뒤늦게 와서 같은 일이 생겼다.
+   *
+   * 그래서
+   *  - 저장 요청마다 순번(sendSeq)을 붙이고, 이미 반영한 것보다 오래된
+   *    요청의 응답은 상태를 바꾸지 않는다 (res.state 를 지금 상태로 바꿔 넘긴다).
+   *  - 저장 요청이 오가는 중에는 폴링을 쉬고, 폴링이 출발한 뒤에 저장이
+   *    한 번이라도 있었으면(writeEpoch 변화) 그 폴링 응답은 버린다.
+   *  - 서버가 'busy'(다른 요청이 오래 잡고 있음)로 거절하면 잠시 뒤 다시 보낸다.
+   * ============================================================ */
+  var sendSeq = 0;            // 저장 요청 순번
+  var newestAppliedSeq = 0;   // 화면에 반영한 가장 최근 저장 요청의 순번
+  var pendingWrites = 0;      // 응답을 기다리는 저장 요청 수
+  var writeEpoch = 0;         // 저장 요청이 시작·끝날 때마다 1씩 오른다
+  var BUSY_RETRY_DELAYS = [1500, 3500];
+
+  function callServer(action, payload, password, onDone, attempt){
     if(!API_URL){ onDone(null); return; }
+    attempt = attempt || 0;
+    var mySeq = ++sendSeq;
+    pendingWrites++;
+    writeEpoch++;
     setBusy(true);
+
+    function finish(){
+      pendingWrites--;
+      if(pendingWrites < 0) pendingWrites = 0;
+      writeEpoch++;
+      setBusy(false);
+    }
+
     fetch(API_URL, {
       method: 'POST',
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
@@ -897,16 +931,52 @@
     })
       .then(function(r){ return r.json(); })
       .then(function(res){
-        setBusy(false);
+        finish();
+        // 서버가 바빠서 거절했으면 잠깐 기다렸다가 같은 요청을 다시 보낸다
+        if(res && !res.ok && res.error === 'busy' && attempt < BUSY_RETRY_DELAYS.length){
+          pendingWrites++;   // 다시 보내기 전까지 폴링이 옛 상태로 덮지 않게
+          setTimeout(function(){
+            pendingWrites--;
+            callServer(action, payload, password, onDone, attempt + 1);
+          }, BUSY_RETRY_DELAYS[attempt]);
+          return;
+        }
         noteHint(res);
         refreshHintLabels();
+        if(res && res.ok && res.state){
+          if(mySeq >= newestAppliedSeq){
+            newestAppliedSeq = mySeq;
+          } else {
+            // 더 나중에 보낸 요청의 결과를 이미 반영했다 → 오래된 상태로 덮지 않는다
+            res.state = state;
+          }
+        }
         onDone(res);
       })
       .catch(function(){
-        setBusy(false);
-        showToast('서버 연결에 실패해 이 브라우저에만 저장합니다');
+        finish();
+        showToast('서버에 연결하지 못했습니다');
         onDone(null);
       });
+  }
+
+  /* 서버에 저장하지 못했을 때 공통 처리 — 실패를 성공처럼 보이게 하지 않는다.
+   * 이유를 알려주고, 화면을 서버의 실제 상태로 다시 맞춘다. */
+  function saveErrorText(res){
+    if(!res) return '서버에 연결하지 못했습니다';
+    switch(res.error){
+      case 'busy': return '접속한 사람이 많아 서버가 바쁩니다. 잠시 뒤 다시 해 주세요';
+      case 'team not found': return '그 팀이 방금 다른 사람에 의해 없어졌습니다';
+      case 'grade not found': return '학년 정보가 방금 바뀌었습니다';
+      case 'wrong password': return '비밀번호가 일치하지 않습니다';
+      default: return res.error || '알 수 없는 오류';
+    }
+  }
+
+  function reportSaveFailure(what, res){
+    showToast(what + ' 저장하지 못했습니다: ' + saveErrorText(res));
+    if(uiBusy()) lastStateJson = '';   // 입력 중이면 끝난 뒤 다음 폴링이 다시 그린다
+    else syncFromServer();
   }
 
   /* ============================================================
@@ -931,11 +1001,18 @@
     // 학생이 비밀번호를 입력하는 중에도 화면을 갈아치우면 안 된다
     var pwView = document.getElementById('evalPwView');
     if(pwView && pwView.style.display !== 'none') return true;
-    // 팀 이름을 입력하는 중이면 다시 그리지 않는다 (입력 내용이 날아가는 것 방지)
+    // 학생을 끌고 있는 중이면 다시 그리지 않는다 (놓을 자리가 사라지는 것 방지)
+    if(isDragging) return true;
+    // 어떤 입력칸이든 입력하는 중이면 다시 그리지 않는다
+    // (팀명·팀장·팀 개수·학번·이름 — 입력 내용이 서버 값으로 덮이는 것 방지)
     var active = document.activeElement;
-    if(active && active.classList && active.classList.contains('team-name-input')) return true;
+    if(active && (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA' || active.tagName === 'SELECT')){
+      if(active.type !== 'checkbox' && active.type !== 'radio' && active.type !== 'file') return true;
+    }
     return false;
   }
+
+  var isDragging = false;
 
   function applyServerState(newState){
     state = normalizeState(newState);
@@ -960,6 +1037,7 @@
   function syncFromServer(retriesLeft){
     if(!API_URL) return;
     if(retriesLeft === undefined) retriesLeft = 2;
+    var epochAtStart = writeEpoch;
     setBusy(true);
     fetch(API_URL + '?action=state')
       .then(function(r){ return r.json(); })
@@ -968,6 +1046,8 @@
         if(!res || !res.ok || !res.state) return;
         noteHint(res);
         refreshHintLabels();
+        // 받아오는 사이에 저장이 있었으면 이 응답은 그보다 오래된 것이다
+        if(writeEpoch !== epochAtStart || pendingWrites > 0) return;
         applyServerState(res.state);
       })
       .catch(function(){
@@ -985,11 +1065,15 @@
     pollTick++;
     if(document.hidden && (pollTick % HIDDEN_POLL_FACTOR) !== 0) return;
     if(uiBusy()) return;
+    if(pendingWrites > 0) return;            // 내 저장 응답이 오면 그걸로 맞춘다
+    var epochAtStart = writeEpoch;
     fetch(API_URL + '?action=state')
       .then(function(r){ return r.json(); })
       .then(function(res){
         if(!res || !res.ok || !res.state) return;
         noteHint(res);
+        // 이 폴링이 출발한 뒤에 저장이 있었다 → 오래된 응답이므로 버린다
+        if(writeEpoch !== epochAtStart || pendingWrites > 0) return;
         var json = JSON.stringify(res.state);
         if(json === lastStateJson) return;   // 변경 없음 → 다시 그리지 않음
         if(uiBusy()) return;                 // 응답 도착 사이에 모달이 열렸을 수 있음
@@ -1720,8 +1804,15 @@
 
   function assignStudent(grade, studentId, target, role, onDone){
     callServer('assignStudent', { grade: grade, studentId: studentId, target: target, role: role }, null, function(res){
-      if(res && res.ok && res.state) state = normalizeState(res.state);
-      else assignStudentLocal(grade, studentId, target, role);
+      if(res && res.ok && res.state){
+        state = normalizeState(res.state);
+      } else if(!res && !API_URL){
+        assignStudentLocal(grade, studentId, target, role);   // 서버 없이 쓰는 경우만
+      } else {
+        // 서버에 저장되지 않았는데 화면에만 옮겨 두면 몇 초 뒤 되돌아간다
+        reportSaveFailure('팀 배정을', res);
+        return;
+      }
       saveState();
       markStateSynced();
       onDone();
@@ -1773,9 +1864,8 @@
 
   function setTeamTitle(grade, teamId, title){
     callServer('setTeamTitle', { grade: grade, teamId: teamId, title: title }, null, function(res){
-      if(res && !res.ok){
-        showToast('팀명 저장에 실패했습니다: ' + (res.error || '알 수 없는 오류'));
-        renderTeamBoard();   // 서버 값으로 되돌린다
+      if(!(res && res.ok) && !(!res && !API_URL)){
+        reportSaveFailure('팀명을', res);   // 서버 값으로 되돌린다
         return;
       }
       if(res && res.state) state = normalizeState(res.state);
@@ -1801,9 +1891,8 @@
 
   function setTeamLeader(grade, teamId, leader){
     callServer('setTeamLeader', { grade: grade, teamId: teamId, leader: leader }, null, function(res){
-      if(res && !res.ok){
-        showToast('팀장 저장에 실패했습니다: ' + (res.error || '알 수 없는 오류'));
-        renderTeamBoard();   // 서버 값으로 되돌린다
+      if(!(res && res.ok) && !(!res && !API_URL)){
+        reportSaveFailure('팀장을', res);   // 서버 값으로 되돌린다
         return;
       }
       if(res && res.state) state = normalizeState(res.state);
@@ -1822,8 +1911,14 @@
 
   function unassignStudent(grade, studentId, onDone){
     callServer('removeStudent', { grade: grade, studentId: studentId }, null, function(res){
-      if(res && res.ok && res.state) state = normalizeState(res.state);
-      else removeStudentFromAllSlots(studentId);
+      if(res && res.ok && res.state){
+        state = normalizeState(res.state);
+      } else if(!res && !API_URL){
+        removeStudentFromAllSlots(studentId);
+      } else {
+        reportSaveFailure('배정 해제를', res);
+        return;
+      }
       saveState();
       markStateSynced();
       onDone();
@@ -1958,8 +2053,8 @@
     callServer('setTeamCount', { grade: grade, count: newCount }, null, function(res){
       if(res && res.ok && res.state){
         state = normalizeState(res.state);
-      } else if(res && !res.ok){
-        showToast('팀 개수 변경에 실패했습니다: ' + (res.error || '알 수 없는 오류'));
+      } else if(res || API_URL){
+        reportSaveFailure('팀 개수를', res);
         updateTeamCountUi();
         return;
       } else if(newCount > oldCount){
@@ -2018,13 +2113,8 @@
     }
 
     callServer('setSectionTeamCount', { grade: grade, section: section, count: newCount }, null, function(res){
-      if(!res){
-        showToast('서버에 연결할 수 없어 반영하지 못했습니다');
-        updateTeamCountUi();
-        return;
-      }
-      if(!res.ok){
-        showToast(section + '반 팀 개수 변경에 실패했습니다: ' + (res.error || '알 수 없는 오류'));
+      if(!res || !res.ok){
+        reportSaveFailure(section + '반 팀 개수를', res);
         updateTeamCountUi();
         return;
       }
@@ -2117,8 +2207,8 @@
     requirePassword(grade + '학년 배정 초기화', grade + '학년의 모든 팀 배정을 초기화하려면 비밀번호를 입력하세요.', function(pw){
       if(!window.confirm(grade + '학년의 모든 팀 배정을 초기화하시겠습니까?')) return;
       callServer('clearGrade', { grade: grade }, pw, function(res){
-        if(res && !res.ok){
-          showToast('초기화에 실패했습니다: ' + (res.error === 'wrong password' ? '비밀번호가 일치하지 않습니다' : (res.error || '알 수 없는 오류')));
+        if(!(res && res.ok) && !(!res && !API_URL)){
+          reportSaveFailure(grade + '학년 배정 초기화를', res);
           return;
         }
         if(res && res.state) state = normalizeState(res.state);
@@ -2170,7 +2260,9 @@
     chip.addEventListener('dragstart', function(e){
       e.dataTransfer.setData('text/plain', student.studentId);
       e.dataTransfer.effectAllowed = 'move';
+      isDragging = true;   // 끄는 동안에는 폴링이 보드를 다시 그리지 않는다
     });
+    chip.addEventListener('dragend', function(){ isDragging = false; });
     return chip;
   }
 
@@ -2180,6 +2272,7 @@
     el.addEventListener('drop', function(e){
       e.preventDefault();
       el.classList.remove('drag-over');
+      isDragging = false;   // 놓는 순간 보드가 다시 그려지면 dragend 가 오지 않을 수 있다
       var sid = e.dataTransfer.getData('text/plain');
       if(sid) onDrop(sid);
     });
@@ -2403,6 +2496,11 @@
     var bar = document.getElementById('evalToggleBar');
     var statusEl = document.getElementById('evalStatusText');
     var toggleBtn = document.getElementById('evalToggleBtn');
+    /* 이미 학번·이름 조회 화면을 보고 있었는지. 다른 학생이 평가를 제출하면
+     * 상태가 바뀌어 이 함수가 다시 불리는데, 그때마다 조회 화면을 새로 열면
+     * 입력하던 학번·이름이 지워졌다. 보고 있던 중이면 입력을 그대로 둔다. */
+    var lookupEl = document.getElementById('evalLookupView');
+    var wasShowingLookup = contentEl.style.display === 'block' && lookupEl.style.display !== 'none';
 
     if(!state.roster.length){
       bar.style.display = 'none';
@@ -2426,6 +2524,7 @@
     }
     gateEl.style.display = 'none';
     contentEl.style.display = 'block';
+    if(wasShowingLookup) return;   // 입력 중인 학번·이름을 지우지 않는다
     showEvalLookupView();
   }
 
