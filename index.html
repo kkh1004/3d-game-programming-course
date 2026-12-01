@@ -159,6 +159,9 @@
   .c-violet{--c:var(--violet)}
   .c-lime{--c:var(--lime)}
   .c-pink{--c:var(--pink)}
+  .c-blue{--c:var(--blue)}
+  /* 카드가 홀수 개면 마지막 카드는 가로를 꽉 채운다 */
+  @media (min-width:761px){ .grid > .card:last-child:nth-child(odd){grid-column:1 / -1} }
 
   .hint{
     text-align:center;font-size:13px;color:var(--dim);margin:-48px 0 64px;
@@ -204,14 +207,14 @@
 <div class="wrap">
   <div class="hud">
     <div class="hud-brand"><img src="img/favicon.png" alt=""><span>YEONSUNG GAME CONTENTS</span></div>
-    <div class="hud-right"><span>STAGES <b>4</b></span><span>PLAYER <b>1P</b></span></div>
+    <div class="hud-right"><span>STAGES <b>5</b></span><span>PLAYER <b>1P</b></span></div>
   </div>
 
   <header>
     <div class="eyebrow"><span class="dot"></span>연성대학교 게임콘텐츠과</div>
     <div class="logo" role="img" aria-label="게임콘텐츠과 로고"></div>
     <h1><span class="grad">3D게임프로그래밍</span><br>수업 도구 모음</h1>
-    <p class="lede">팀 프로젝트부터 시간표, 공지 메일, 성적 조회까지.<br>필요한 도구를 골라 바로 시작하세요.</p>
+    <p class="lede">팀 프로젝트, 시간표, 공지 메일, 성적 조회, 전화번호부까지.<br>필요한 도구를 골라 바로 시작하세요.</p>
     <span class="press">PRESS START</span>
   </header>
 
@@ -271,6 +274,20 @@
         <p>학생은 본인 정보와 비밀번호로 성적을 확인하고, 교수는 출석부를 올려 성적을 입력합니다.</p>
         <div class="card-foot">
           <div class="tags"><span class="tag">학생</span><span class="tag">교수</span></div>
+          <span class="start">START ▶</span>
+        </div>
+      </a>
+
+      <a class="card c-blue" href="index6.html">
+        <span class="cursor"></span>
+        <div class="card-top">
+          <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2z"/></svg></div>
+          <div class="stage">STAGE<b>05</b></div>
+        </div>
+        <h3>교내 전화번호부</h3>
+        <p>행정부서와 학과의 담당자 번호를 이름·직급·부서로 찾고, 휴대폰에서는 눌러서 바로 전화합니다.</p>
+        <div class="card-foot">
+          <div class="tags"><span class="tag">교직원</span><span class="tag">비밀번호</span></div>
           <span class="start">START ▶</span>
         </div>
       </a>
