@@ -772,7 +772,7 @@
 (function(){
   /* 버전 — 올릴 때마다 뒷자리를 1씩 증가시킨다.
    * 앞자리는 지정이 있을 때만 올린다. */
-  var APP_VERSION = '1.14';
+  var APP_VERSION = '1.15';
 
   /* 한 학기는 15주로 고정한다. 학점당 강의시간(시수 × 15주)의 기준이라
    * 시간표를 몇 주로 운영하든 이 값은 바뀌지 않는다. */
@@ -1593,7 +1593,10 @@
       var where = g + '학년 ' + p.day + ' ' + periodLabel(p.start);
       // 같은 학년에서 칸이 겹치면 같은 학생이 두 수업을 듣게 된다.
       // 학적반 A(1~2칸)와 수업반 a(1칸)·b(2~3칸)처럼 형태가 달라도 칸이 겹치면 잡힌다.
-      if(g === grade && colsOverlap(mySpan, spanOf(other))){
+      // 단, 두 과목의 트랙이 서로 다르면(A·B·C 중 서로 다른 것) 듣는 학생이 다르므로
+      // 같은 시간에 놓을 수 있다 (v1.15). 한쪽이라도 트랙 "없음"이면 모두가 듣는 수업이라 겹치면 안 된다.
+      // 강의실(checkRoom)과 교수 중복은 트랙과 관계없이 그대로 막는다.
+      if(g === grade && colsOverlap(mySpan, spanOf(other)) && !tracksDiffer(subject, other)){
         problems.push(other.classType + '반 ' + other.classLabel + '와(과) 시간이 겹칩니다 — ' +
           other.name + ' (' + where + ')');
       }
@@ -2039,6 +2042,10 @@
     return TRACKS.indexOf(v) !== -1 ? v : '';
   }
   function trackLabel(s){ return s && s.track ? s.track + '트랙' : ''; }
+  // 두 과목이 서로 다른 트랙인지 — 둘 다 트랙이 있고 값이 달라야 한다
+  function tracksDiffer(a, b){
+    return !!(a && b && a.track && b.track && a.track !== b.track);
+  }
   function findDuplicate(candidate, exceptId){
     var key = dupKey(candidate);
     for(var i = 0; i < state.subjects.length; i++){
@@ -2689,6 +2696,24 @@
                   })(s.id, sess);
                   stack.appendChild(box);
                 });
+                /* 이미 과목이 있는 칸에도 놓을 수 있게 한다 (v1.15).
+                 * 트랙이 다른 과목은 같은 시간에 들어갈 수 있으므로, 칸이 차 있다고
+                 * 막지 않고 checkBase 가 판단하게 둔다. 시작 교시는 이 칸의 첫 교시. */
+                (function(d, bIdx, startPeriod){
+                  td.addEventListener('dragover', function(e){
+                    e.preventDefault();
+                    showPreview(bIdx, d, startPeriod);
+                  });
+                  td.addEventListener('drop', function(e){
+                    e.preventDefault();
+                    clearPreview();
+                    var raw = e.dataTransfer.getData('text/plain');
+                    if(raw){
+                      var d2 = parseDragId(raw);
+                      place(d2.subjectId, d2.session, d, startPeriod);
+                    }
+                  });
+                })(day, boardIdx, period);
                 tr.appendChild(td);
                 return;
               }
