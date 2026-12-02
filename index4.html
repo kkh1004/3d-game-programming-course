@@ -352,6 +352,14 @@
   }
   .hours-plan b{color:#8ef0c8}
   body:not(.intensive) .intensive-only{display:none}
+  /* 트랙 표시 (v1.14) — A/B/C 마다 색을 달리한다 */
+  .track-badge{
+    display:inline-block;min-width:18px;text-align:center;padding:1px 6px;border-radius:6px;
+    font-size:11px;font-weight:800;line-height:1.5;vertical-align:middle;color:#0b0b12;
+  }
+  .track-A{background:#facc15}
+  .track-B{background:#5eead4}
+  .track-C{background:#f9a8d4}
   .chip-session{
     display:inline-block;margin-left:5px;padding:1px 6px;border-radius:100px;
     background:rgba(255,255,255,.18);font-size:10px;font-weight:700;vertical-align:middle;
@@ -516,7 +524,7 @@
           <table class="data-table">
             <thead>
               <tr>
-                <th>학기</th><th>학년</th><th>과목명</th><th>반</th><th>교수명</th>
+                <th>학기</th><th>학년</th><th>과목명</th><th>반</th><th>트랙</th><th>교수명</th>
                 <th>주차</th><th>주차별 시수</th><th>학점</th>
                 <th>배치 (요일·교시·강의실)</th><th>교육내용</th><th></th>
               </tr>
@@ -562,6 +570,15 @@
           <div class="field">
             <label>반 (여러 개 선택 가능)</label>
             <div class="label-checks" id="fClassLabels"></div>
+          </div>
+          <div class="field">
+            <label for="fTrack">트랙</label>
+            <select id="fTrack" class="input-field">
+              <option value="">없음</option>
+              <option value="A">A 트랙</option>
+              <option value="B">B 트랙</option>
+              <option value="C">C 트랙</option>
+            </select>
           </div>
           <div class="field">
             <label for="fProfessor">교수명</label>
@@ -755,7 +772,7 @@
 (function(){
   /* 버전 — 올릴 때마다 뒷자리를 1씩 증가시킨다.
    * 앞자리는 지정이 있을 때만 올린다. */
-  var APP_VERSION = '1.13';
+  var APP_VERSION = '1.14';
 
   /* 한 학기는 15주로 고정한다. 학점당 강의시간(시수 × 15주)의 기준이라
    * 시간표를 몇 주로 운영하든 이 값은 바뀌지 않는다. */
@@ -1817,6 +1834,7 @@
   function clearForm(){
     document.getElementById('fName').value = '';
     document.getElementById('fProfessor').value = '';
+    document.getElementById('fTrack').value = '';   // 트랙 기본은 없음
     document.getElementById('fContent').value = '';
     document.getElementById('fWeekStart').value = 1;
     document.getElementById('fWeekEnd').value = TERM_WEEKS;
@@ -1913,6 +1931,7 @@
     classTypeEl.value = s.classType;
     renderClassLabels([s.classLabel]);
     document.getElementById('fProfessor').value = s.professor;
+    document.getElementById('fTrack').value = s.track || '';
     document.getElementById('fWeekStart').value = s.weekStart;
     document.getElementById('fWeekEnd').value = s.weekEnd;
     document.getElementById('fHours').value = s.hours;
@@ -1992,6 +2011,7 @@
         grade: document.getElementById('fGrade').value,
         name: name,
         classType: classTypeEl.value,
+        track: normalizeTrack(document.getElementById('fTrack').value),
         professor: professor,
         weekStart: weekStart,
         weekEnd: weekEnd,
@@ -2005,10 +2025,20 @@
     };
   }
 
-  // 같은 학기·학년·과목명·반형태·반이면 같은 수업으로 본다
+  // 같은 학기·학년·과목명·반형태·반·트랙이면 같은 수업으로 본다
+  // (트랙이 다르면 이름이 같아도 다른 수업 — 예: 캡스톤디자인 A트랙 / B트랙)
   function dupKey(s){
-    return [s.semester, s.grade, s.name, s.classType, s.classLabel].join('|');
+    return [s.semester, s.grade, s.name, s.classType, s.classLabel, s.track || ''].join('|');
   }
+
+  /* 트랙 (v1.14) — 과목마다 없음('') / A / B / C 중 하나.
+   * 예전 데이터에는 track 필드가 없으므로 없으면 '없음'으로 본다. */
+  var TRACKS = ['A', 'B', 'C'];
+  function normalizeTrack(v){
+    v = String(v || '').toUpperCase();
+    return TRACKS.indexOf(v) !== -1 ? v : '';
+  }
+  function trackLabel(s){ return s && s.track ? s.track + '트랙' : ''; }
   function findDuplicate(candidate, exceptId){
     var key = dupKey(candidate);
     for(var i = 0; i < state.subjects.length; i++){
@@ -2190,7 +2220,7 @@
         var gtr = document.createElement('tr');
         gtr.className = 'tr-group';
         var gtd = document.createElement('td');
-        gtd.colSpan = 11;
+        gtd.colSpan = 12;
         gtd.textContent = group;
         gtr.appendChild(gtd);
         frag.appendChild(gtr);
@@ -2203,6 +2233,7 @@
         '<td>' + escapeHtml(s.grade) + '학년</td>' +
         '<td style="color:#e7e8ee;font-weight:650">' + escapeHtml(s.name) + '</td>' +
         '<td>' + escapeHtml(s.classType) + ' ' + escapeHtml(s.classLabel) + '</td>' +
+        '<td>' + (s.track ? '<span class="track-badge track-' + escapeHtml(s.track) + '">' + escapeHtml(s.track) + '</span>' : '<span style="color:var(--dim)">없음</span>') + '</td>' +
         '<td>' + escapeHtml(s.professor) + '</td>' +
         '<td>' + escapeHtml(weekLabel(s)) + '</td>' +
         '<td title="총 ' + requiredHours(s) + '시간">' + escapeHtml(sessionText(s)) +
@@ -2436,6 +2467,7 @@
     // 강의실은 배치할 때 정하므로 미배치 상태에서는 표시할 값이 없다
     chip.innerHTML =
       '<span class="chip-name">' + escapeHtml(subject.name) +
+        (subject.track ? ' <span class="track-badge track-' + escapeHtml(subject.track) + '">' + escapeHtml(subject.track) + '</span>' : '') +
         (intensive ? ' <span class="chip-session">' + (session + 1) + '회차</span>' : '') + '</span>' +
       '<span class="chip-meta">' + escapeHtml(subject.classType + '반 ' + subject.classLabel) +
         ' · ' + escapeHtml(subject.professor) + ' · ' + escapeHtml(weekLabel(subject)) + '</span>' +
@@ -2630,7 +2662,8 @@
                   box.innerHTML =
                     '<span class="p-name">' + escapeHtml(s.name) +
                       (isIntensive(s) ? ' <span class="chip-session">' + (sess + 1) + '회차</span>' : '') + '</span>' +
-                    '<span class="p-meta">' + escapeHtml(s.classType + '반 ' + s.classLabel) + '</span>' +
+                    '<span class="p-meta">' + escapeHtml(s.classType + '반 ' + s.classLabel) +
+                      (s.track ? ' · ' + escapeHtml(trackLabel(s)) : '') + '</span>' +
                     '<span class="p-meta">' + escapeHtml(s.professor) + '</span>' +
                     '<span class="p-meta">' + escapeHtml(item.placement.room || '-') + '</span>' +
                     '<span class="p-weeks">' + escapeHtml(
@@ -3022,12 +3055,13 @@
   }
 
   function subjectSheetRows(){
-    var rows = [['학기', '학년', '과목명', '반형태', '반', '교수명', '과목형태', '주횟수',
+    var rows = [['학기', '학년', '과목명', '반형태', '반', '트랙', '교수명', '과목형태', '주횟수',
                  '시작주차', '종료주차', '주수', '기준시수', '총시간', '주차별 시수', '학점',
                  '배치상태', '배치내역', '교육내용']];
     state.subjects.forEach(function(s){
       rows.push([
         s.semester + '학기', s.grade + '학년', s.name, s.classType + '반', s.classLabel,
+        s.track ? trackLabel(s) : '없음',
         s.professor, s.courseType || '일반',
         isIntensive(s) ? sessionCount(s) + '회' : '',
         s.weekStart, s.weekEnd, weekCount(s),
@@ -3086,7 +3120,7 @@
             // 한 칸을 나눠 쓰면 줄을 띄워 함께 적는다
             row.push(g.items.map(function(item){
               var s = item.subject;
-              return s.name + '\n' + s.classType + '반 ' + s.classLabel + '\n' + s.professor +
+              return s.name + (s.track ? ' [' + trackLabel(s) + ']' : '') + '\n' + s.classType + '반 ' + s.classLabel + '\n' + s.professor +
                 '\n' + (item.placement.room || '-') + '\n' +
                 (isIntensive(s)
                   ? ((item.placement.session || 0) + 1) + '회차 ' +
