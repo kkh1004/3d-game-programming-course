@@ -317,6 +317,39 @@
     position:relative;z-index:1;
   }
 
+  /* ---------- 공지 틀 · 학과 설정 (v2) ---------- */
+  .header-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}
+  .field-label-row{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+  .field-label-row .field-label{margin-bottom:0}
+  .link-btn{background:none;border:0;color:var(--a2);font:inherit;font-size:13px;font-weight:600;cursor:pointer;padding:2px 0}
+  .link-btn:hover{text-decoration:underline}
+  .var-fields{display:flex;flex-direction:column;gap:10px}
+  .var-row{display:flex;flex-direction:column;gap:5px}
+  .var-row label{font-size:12.5px;font-weight:600;color:var(--muted)}
+  .var-row textarea{min-height:84px;resize:vertical}
+  .regen-bar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;
+    margin:0 0 10px;padding:9px 13px;border-radius:10px;font-size:12.5px;color:#ffe9a8;
+    background:rgba(250,204,21,.08);border:1px solid rgba(250,204,21,.35)}
+  .modal-box.wide{max-width:920px;width:100%}
+  .tpl-layout{display:grid;grid-template-columns:240px minmax(0,1fr);gap:18px}
+  .tpl-list{display:flex;flex-direction:column;gap:6px;max-height:440px;overflow:auto}
+  .tpl-item{display:flex;align-items:center;gap:8px;width:100%;text-align:left;font:inherit;font-size:13.5px;font-weight:600;
+    color:var(--text);background:rgba(255,255,255,.03);border:1px solid var(--stroke);border-radius:10px;padding:9px 11px;cursor:pointer}
+  .tpl-item.active{border-color:var(--a1);background:rgba(124,92,255,.14)}
+  .tpl-item .tpl-move{margin-left:auto;display:flex;gap:2px}
+  .tpl-item .tpl-move span{font-size:11px;color:var(--muted);padding:2px 5px;border-radius:5px}
+  .tpl-item .tpl-move span:hover{background:rgba(255,255,255,.1);color:var(--text)}
+  .tpl-note{font-size:12px;color:var(--muted);line-height:1.6;margin-top:10px}
+  .tpl-note code,.tpl-help code{background:rgba(255,255,255,.08);padding:1px 6px;border-radius:5px;font-size:12px}
+  .mini-label{display:block;font-size:12.5px;font-weight:600;color:var(--muted);margin:12px 0 5px}
+  .mini-label:first-child{margin-top:0}
+  .tpl-body{min-height:220px;resize:vertical;font-family:inherit;line-height:1.6}
+  .tpl-help{font-size:12px;color:var(--muted);line-height:1.9;margin-top:10px;padding:10px 12px;border-radius:10px;background:rgba(255,255,255,.03);border:1px solid var(--stroke)}
+  .tpl-detect{font-size:12px;color:var(--a2);margin-top:8px;min-height:18px}
+  .tpl-actions{display:flex;justify-content:flex-end;flex-wrap:wrap;gap:8px;margin-top:16px}
+  textarea.text-input{height:auto;padding-top:10px;padding-bottom:10px}
+  @media (max-width:760px){ .tpl-layout{grid-template-columns:1fr} .tpl-list{max-height:180px} }
+
   @media (max-width:900px){
     main.composer{grid-template-columns:1fr}
   }
@@ -332,9 +365,16 @@
 <div class="bg-glow"></div>
 
 <header class="wrap app-header">
-  <div class="eyebrow"><span class="dot"></span>연성대학교 · 게임콘텐츠과</div>
+  <div class="eyebrow"><span class="dot"></span><span id="eyebrowDept">연성대학교 · 게임콘텐츠과</span></div>
   <h1>공지 메일 <span class="grad">작성기</span></h1>
-  <p class="lede">공지 유형과 대상을 선택하면 기본 문구가 자동으로 채워집니다. 오른쪽 미리보기에서 내용을 자유롭게 수정한 뒤 복사하거나 메일 앱으로 바로 여세요.</p>
+  <p class="lede">공지 틀과 대상을 고르고 빈칸만 채우면 메일이 완성됩니다. 틀은 학과에 맞게 직접 만들 수 있고, 파일로 내보내 다른 교수님과 나눌 수 있습니다.</p>
+  <div class="header-actions">
+    <button type="button" class="ghost-btn" id="deptBtn">학과 설정</button>
+    <button type="button" class="ghost-btn" id="tplManageBtn2">틀 관리</button>
+    <button type="button" class="ghost-btn" id="exportBtn">내 설정 내보내기</button>
+    <button type="button" class="ghost-btn" id="importBtn">가져오기</button>
+    <input type="file" id="importFile" accept=".json,application/json" style="display:none">
+  </div>
   <div class="notice-box" id="setupNotice" style="display:none">
     ⚠ Client ID가 설정되지 않아 메일 전송이 비활성화되어 있습니다. 아래 "설정 방법 보기"를 참고해 발급받은 뒤 "Client ID 변경"으로 등록해 주세요.
   </div>
@@ -343,12 +383,16 @@
 <main class="wrap composer">
   <section class="panel options-panel">
     <div class="field-group">
-      <label class="field-label">공지 유형</label>
-      <div class="seg-group" data-role="type">
-        <button type="button" class="seg-btn active" data-value="class">수업관련</button>
-        <button type="button" class="seg-btn" data-value="event">행사관련</button>
-        <button type="button" class="seg-btn" data-value="admin">학사관련</button>
+      <div class="field-label-row">
+        <label class="field-label">공지 틀</label>
+        <button type="button" class="link-btn" id="tplManageBtn">틀 관리</button>
       </div>
+      <div class="chip-group" id="tplChips"></div>
+    </div>
+
+    <div class="field-group" id="varSection" style="display:none">
+      <label class="field-label">빈칸 채우기 <span class="opt">(틀의 {빈칸}이 입력칸이 됩니다)</span></label>
+      <div class="var-fields" id="varFields"></div>
     </div>
 
     <div class="field-group">
@@ -413,11 +457,6 @@
       </div>
     </div>
 
-    <div class="field-group">
-      <label class="field-label" for="deadlineInput">마감일자 <span class="opt">(선택)</span></label>
-      <input type="date" id="deadlineInput" class="text-input">
-    </div>
-
     <input type="text" id="recipientInput" style="display:none" placeholder="student1@yeonsung.ac.kr, student2@yeonsung.ac.kr">
   </section>
 
@@ -437,6 +476,11 @@
         <button type="button" data-cmd="insertUnorderedList" title="목록">•</button>
       </div>
       <div class="toolbar-hint">미리보기 영역은 클릭해서 자유롭게 수정할 수 있습니다</div>
+    </div>
+
+    <div class="regen-bar" id="regenBar" style="display:none">
+      <span>미리보기를 직접 고친 상태라 입력값이 자동으로 반영되지 않습니다.</span>
+      <button type="button" class="link-btn" id="regenBtn">입력값으로 다시 만들기</button>
     </div>
 
     <div class="mail-card">
@@ -474,6 +518,82 @@
 </footer>
 
 <div class="toast" id="toast"></div>
+
+<!-- 공지 틀 관리 -->
+<div class="modal-overlay" id="tplModalOverlay" style="display:none">
+  <div class="modal-box wide">
+    <div class="modal-header">
+      <h3>공지 틀 관리</h3>
+      <button type="button" class="modal-close" data-close="tplModalOverlay">×</button>
+    </div>
+    <div class="tpl-layout">
+      <div class="tpl-list-col">
+        <div class="tpl-list" id="tplList"></div>
+        <button type="button" class="addr-add-btn" id="tplNewBtn" style="width:100%;margin-top:10px">+ 새 틀 만들기</button>
+        <p class="tpl-note">틀은 이 브라우저에만 저장됩니다. 다른 PC에서도 쓰려면 위의 "내 설정 내보내기"로 파일을 받아 두세요.</p>
+      </div>
+      <div class="tpl-edit-col" id="tplEditor">
+        <label class="mini-label">틀 이름</label>
+        <input type="text" id="tplName" class="text-input" maxlength="30" placeholder="예: 중간고사 안내">
+        <label class="mini-label">처음 고를 대상</label>
+        <select id="tplTarget" class="text-input">
+          <option value="">(바꾸지 않음)</option>
+          <option value="1학년">1학년</option><option value="2학년">2학년</option><option value="3학년">3학년</option>
+          <option value="전체">전체</option><option value="전체교수">전체교수</option><option value="전임교수">전임교수</option>
+        </select>
+        <label class="mini-label">제목</label>
+        <input type="text" id="tplSubject" class="text-input" maxlength="120" placeholder="예: [시험공지] {과목} 중간고사 안내">
+        <label class="mini-label">본문</label>
+        <textarea id="tplBody" class="text-input tpl-body" rows="12"></textarea>
+        <div class="tpl-help">
+          <b>빈칸 쓰는 법</b> — 중괄호로 감싸면 입력칸이 됩니다.<br>
+          <code>{장소}</code> 글자 입력칸 · <code>{일시:날짜}</code> 달력(비워 두면 그 줄이 빠짐) · <code>{내용:여러줄}</code> 여러 줄 입력칸<br>
+          자동으로 채워지는 칸: <code>{대상}</code> 인사말(예: 게임콘텐츠과 1학년 학생 여러분) · <code>{학과}</code> · <code>{보내는사람}</code> · <code>{서명}</code>
+        </div>
+        <div class="tpl-detect" id="tplDetect"></div>
+        <div class="tpl-actions">
+          <button type="button" class="ghost-btn danger" id="tplDeleteBtn">삭제</button>
+          <button type="button" class="ghost-btn" id="tplCopyBtn">복제</button>
+          <button type="button" class="ghost-btn" id="tplShareBtn">공유 링크 복사</button>
+          <button type="button" class="addr-add-btn" id="tplSaveBtn">저장</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 학과 설정 -->
+<div class="modal-overlay" id="deptModalOverlay" style="display:none">
+  <div class="modal-box">
+    <div class="modal-header">
+      <h3>학과 설정</h3>
+      <button type="button" class="modal-close" data-close="deptModalOverlay">×</button>
+    </div>
+    <p class="tpl-note" style="margin:0 0 14px">여기 적은 내용이 모든 틀의 <code>{학과}</code> · <code>{보내는사람}</code> · <code>{서명}</code> 자리에 들어갑니다.</p>
+    <label class="mini-label">학과명</label>
+    <input type="text" id="deptName" class="text-input" maxlength="30" placeholder="예: 게임콘텐츠과">
+    <label class="mini-label">보내는 사람 <span class="opt">("○○입니다"에 들어갈 말)</span></label>
+    <input type="text" id="deptSender" class="text-input" maxlength="60" placeholder="예: 3D게임프로그래밍 담당 홍길동 교수">
+    <label class="mini-label">서명</label>
+    <textarea id="deptSignature" class="text-input" rows="2" maxlength="120" placeholder="예: 게임콘텐츠과 홍길동 드림"></textarea>
+    <div class="tpl-actions">
+      <button type="button" class="ghost-btn" data-close="deptModalOverlay">취소</button>
+      <button type="button" class="addr-add-btn" id="deptSaveBtn">저장</button>
+    </div>
+  </div>
+</div>
+
+<!-- 확인 창 — 브라우저 기본 confirm() 은 일부 앱 내장 브라우저에서 자동으로 "취소"되므로 직접 그린다 -->
+<div class="modal-overlay" id="confirmOverlay" style="display:none">
+  <div class="modal-box">
+    <div class="modal-header"><h3 id="confirmTitle">확인</h3></div>
+    <p id="confirmMsg" style="white-space:pre-line;margin:0 0 18px;line-height:1.7"></p>
+    <div class="tpl-actions">
+      <button type="button" class="ghost-btn" id="confirmNo">취소</button>
+      <button type="button" class="addr-add-btn" id="confirmYes">확인</button>
+    </div>
+  </div>
+</div>
 
 <div class="modal-overlay" id="helpModalOverlay" style="display:none">
   <div class="modal-box">
@@ -516,46 +636,88 @@
     return getStoredClientId() || GOOGLE_CLIENT_ID_DEFAULT;
   }
 
-  var TYPE_LABELS = { class:'수업공지', event:'행사공지', admin:'학사공지' };
-  var TYPE_DEFAULT_TITLE = { class:'수업 관련 안내', event:'행사 안내', admin:'학사 관련 안내' };
-  var TYPE_INTRO2 = {
-    class:'3D게임프로그래밍 담당 김강호 교수입니다.',
-    event:'게임콘텐츠과입니다.',
-    admin:'게임콘텐츠과입니다.'
-  };
-  var TYPE_CLOSING = {
-    class:'수업 관련 문의사항은 언제든지 이메일로 연락 주시기 바랍니다.\n\n감사합니다.\n게임콘텐츠과 김강호 드림',
-    event:'많은 관심과 참여 부탁드립니다.\n\n감사합니다.\n게임콘텐츠과 드림',
-    admin:'자세한 사항은 학과 사무실로 문의해 주시기 바랍니다.\n\n감사합니다.\n게임콘텐츠과 드림'
-  };
-  var TYPE_DEFAULT_DETAIL = {
-    class:'다음 수업 일정 및 준비물에 대해 아래와 같이 안내드립니다.\n\n[여기에 구체적인 수업 관련 내용을 입력해 주세요]',
-    event:'게임콘텐츠과에서 진행하는 행사를 아래와 같이 안내드립니다.\n\n[행사명 · 일시 · 장소 등 구체적인 내용을 입력해 주세요]',
-    admin:'학사 일정과 관련하여 아래와 같이 안내드립니다.\n\n[구체적인 학사 안내 내용을 입력해 주세요]'
-  };
-  var TARGET_GREETING = {
-    '1학년':'게임콘텐츠과 1학년 학생 여러분',
-    '2학년':'게임콘텐츠과 2학년 학생 여러분',
-    '3학년':'게임콘텐츠과 3학년 학생 여러분',
-    '전체':'게임콘텐츠과 학생 여러분',
-    '전체교수':'전체교수님',
-    '전임교수':'전임교수님'
-  };
+  /* ============================================================
+   * 공지 틀 · 학과 설정 (v2)
+   *
+   * 틀과 학과 설정은 서버 없이 이 브라우저(localStorage)에만 저장한다.
+   * 여러 학과가 함께 쓰는 도구라 누구의 데이터도 한곳에 모으지 않는다.
+   * 다른 PC나 다른 교수님과는 "내 설정 내보내기/가져오기"(JSON 파일)나
+   * 틀 하나짜리 공유 링크(#tpl=...)로 옮긴다.
+   *
+   * 틀 문법
+   *   {이름}        글자 입력칸. 비우면 [이름] 으로 표시
+   *   {이름:날짜}   달력. 비우면 그 줄을 통째로 뺀다 (예: 마감일 줄)
+   *   {이름:여러줄} 여러 줄 입력칸
+   *   {대상} {학과} {보내는사람} {서명} — 학과 설정·대상 선택으로 자동으로 채움
+   * ============================================================ */
+  var TPL_KEY = 'noticeTemplates_v1';
+  var DEPT_KEY = 'noticeDept_v1';
+  var AUTO_VARS = ['대상', '학과', '보내는사람', '서명'];
+
+  var DEFAULT_DEPT = { name: '게임콘텐츠과', sender: '', signature: '' };
+  var DEFAULT_TEMPLATES = [
+    { id: 'tpl-class', name: '수업 안내', target: '',
+      subject: '[수업공지] 수업 관련 안내',
+      body: '안녕하세요, {대상}.\n{보내는사람}입니다.\n\n다음 수업 일정 및 준비물에 대해 아래와 같이 안내드립니다.\n\n{내용:여러줄}\n\n※ 마감일은 {마감일:날짜}까지입니다.\n\n수업 관련 문의사항은 언제든지 이메일로 연락 주시기 바랍니다.\n\n감사합니다.\n{서명}' },
+    { id: 'tpl-event', name: '행사 안내', target: '',
+      subject: '[행사공지] {행사명} 안내',
+      body: '안녕하세요, {대상}.\n{학과}입니다.\n\n{학과}에서 진행하는 행사를 아래와 같이 안내드립니다.\n\n행사명: {행사명}\n일시: {일시:날짜}\n장소: {장소}\n\n{내용:여러줄}\n\n※ 신청 마감은 {마감일:날짜}까지입니다.\n\n많은 관심과 참여 부탁드립니다.\n\n감사합니다.\n{서명}' },
+    { id: 'tpl-admin', name: '학사 안내', target: '',
+      subject: '[학사공지] 학사 관련 안내',
+      body: '안녕하세요, {대상}.\n{학과}입니다.\n\n학사 일정과 관련하여 아래와 같이 안내드립니다.\n\n{내용:여러줄}\n\n※ 마감일은 {마감일:날짜}까지입니다.\n\n자세한 사항은 학과 사무실로 문의해 주시기 바랍니다.\n\n감사합니다.\n{서명}' }
+  ];
+
+  function loadJson(key, fallback){
+    try { var raw = localStorage.getItem(key); return raw ? JSON.parse(raw) : fallback; } catch(e){ return fallback; }
+  }
+  function saveJson(key, value){
+    try { localStorage.setItem(key, JSON.stringify(value)); } catch(e){ showToast('브라우저에 저장하지 못했습니다'); }
+  }
+  function clone(o){ return JSON.parse(JSON.stringify(o)); }
+  function newTplId(){ return 'tpl-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
+
+  var dept = loadJson(DEPT_KEY, null) || clone(DEFAULT_DEPT);
+  var templates = loadJson(TPL_KEY, null) || clone(DEFAULT_TEMPLATES);
+  if(!templates.length) templates = clone(DEFAULT_TEMPLATES);
+
+  function deptName(){ return (dept.name || '').trim() || '학과'; }
+  function deptSender(){ return (dept.sender || '').trim() || deptName(); }
+  function deptSignature(){ return (dept.signature || '').trim() || (deptName() + ' 드림'); }
+
+  /* 틀에서 빈칸 목록 뽑기 — 같은 이름은 한 번만, 나온 순서대로 */
+  var VAR_RE = /\{([^{}:\n]{1,20})(?::(날짜|여러줄))?\}/g;
+  function parseVars(tpl){
+    var seen = {}, list = [];
+    [tpl.subject || '', tpl.body || ''].forEach(function(text){
+      text.replace(VAR_RE, function(m, name, kind){
+        name = name.trim();
+        if(AUTO_VARS.indexOf(name) !== -1 || seen[name]) return m;
+        seen[name] = true;
+        list.push({ name: name, kind: kind || '글자' });
+        return m;
+      });
+    });
+    return list;
+  }
+
   var ADDR_GROUPS = ['1학년','2학년','3학년','전임교수','전체교수'];
   var ADDR_KEY = 'noticeAddressBook_v1';
 
-  var state = { type:'class', target:'전체' };
+  var state = { tplId: templates[0].id, target: '전체', values: {} };
   var dirty = false;
   var addressBook = loadAddressBook();
 
-  var typeGroup = document.querySelector('[data-role="type"]');
+  function currentTpl(){
+    for(var i = 0; i < templates.length; i++) if(templates[i].id === state.tplId) return templates[i];
+    state.tplId = templates[0].id;
+    return templates[0];
+  }
   var targetGroup = document.querySelector('[data-role="target"]');
   var targetCustom = document.getElementById('targetCustom');
   var directEmailSection = document.getElementById('directEmailSection');
   var directEmailToggle = document.getElementById('directEmailToggle');
   var directEmailForm = document.getElementById('directEmailForm');
   var directEmailPicker = document.getElementById('directEmailPicker');
-  var deadlineInput = document.getElementById('deadlineInput');
   var recipientInput = document.getElementById('recipientInput');
   var subjectInput = document.getElementById('subjectInput');
   var metaTo = document.getElementById('metaTo');
@@ -664,50 +826,47 @@
   toggleCollapsible(addrAddToggle, addrAddForm, '+ 새 주소 추가', '− 새 주소 입력 접기');
   toggleCollapsible(directEmailToggle, directEmailForm, '+ 받는사람 이메일 추가', '− 접기');
 
-  /* ---------- 유형 / 대상 선택 ---------- */
+  /* ---------- 대상 선택 ---------- */
   function selectSeg(group, value){
     Array.prototype.forEach.call(group.querySelectorAll('button'), function(btn){
       btn.classList.toggle('active', btn.dataset.value === value);
     });
   }
 
-  typeGroup.addEventListener('click', function(e){
-    var btn = e.target.closest('button');
-    if(!btn) return;
-    if(dirty){
-      var ok = window.confirm('공지 유형을 변경하면 기존에 작성한 내용이 삭제됩니다. 변경할까요?');
-      if(!ok) return;
-    }
-    state.type = btn.dataset.value;
-    selectSeg(typeGroup, state.type);
-    generate();
-  });
-
-  targetGroup.addEventListener('click', function(e){
-    var btn = e.target.closest('button');
-    if(!btn) return;
-    state.target = btn.dataset.value;
+  function setTarget(value){
+    state.target = value;
     selectSeg(targetGroup, state.target);
     var isCustom = state.target === '직접입력';
     targetCustom.style.display = isCustom ? 'block' : 'none';
     directEmailSection.style.display = isCustom ? 'block' : 'none';
-    if(isCustom) targetCustom.focus();
     if(ADDR_GROUPS.indexOf(state.target) !== -1) addrGroupSelect.value = state.target;
     renderAddressList();
     updateMetaTo();
-    if(!dirty) generate();
+  }
+
+  targetGroup.addEventListener('click', function(e){
+    var btn = e.target.closest('button');
+    if(!btn) return;
+    setTarget(btn.dataset.value);
+    if(state.target === '직접입력') targetCustom.focus();
+    refresh();
   });
 
   targetCustom.addEventListener('input', function(){
     updateMetaTo();
-    if(!dirty) generate();
+    refresh();
   });
 
   function greetingFor(){
     if(state.target === '직접입력'){
       return targetCustom.value.trim() || '학생 여러분';
     }
-    return TARGET_GREETING[state.target] || '학생 여러분';
+    var d = deptName();
+    var map = {
+      '1학년': d + ' 1학년 학생 여러분', '2학년': d + ' 2학년 학생 여러분', '3학년': d + ' 3학년 학생 여러분',
+      '전체': d + ' 학생 여러분', '전체교수': '전체교수님', '전임교수': '전임교수님'
+    };
+    return map[state.target] || '학생 여러분';
   }
 
   function updateMetaTo(){
@@ -718,7 +877,7 @@
 
   function toHtml(text){
     return text.split('\n\n').map(function(para){
-      return '<p>' + para.split('\n').join('<br>') + '</p>';
+      return '<p>' + para.split('\n').map(escapeHtml).join('<br>') + '</p>';
     }).join('');
   }
 
@@ -728,50 +887,129 @@
     return d.getFullYear() + '년 ' + (d.getMonth() + 1) + '월 ' + d.getDate() + '일';
   }
 
-  function buildSubject(){
-    return '[' + TYPE_LABELS[state.type] + '] ' + TYPE_DEFAULT_TITLE[state.type];
-  }
-
-  function buildBodyBase(){
-    var greeting = greetingFor();
-    return '안녕하세요, ' + greeting + '.\n' + TYPE_INTRO2[state.type] +
-      '\n\n' + TYPE_DEFAULT_DETAIL[state.type] + '\n\n' + TYPE_CLOSING[state.type];
-  }
-
-  function applyDeadlineLine(markDirtyFlag){
-    var existing = document.getElementById('deadlineLine');
-    if(deadlineInput.value){
-      var text = '※ 마감일은 ' + formatDate(deadlineInput.value) + '까지입니다.';
-      if(existing){
-        existing.textContent = text;
-      } else {
-        var p = document.createElement('p');
-        p.id = 'deadlineLine';
-        p.textContent = text;
-        if(mailBody.lastElementChild){
-          mailBody.insertBefore(p, mailBody.lastElementChild);
-        } else {
-          mailBody.appendChild(p);
-        }
+  /* ---------- 틀 채우기 ---------- */
+  // 한 줄 안의 빈칸을 값으로 바꾼다. 날짜 빈칸이 비어 있으면 null 을 돌려 그 줄을 빼게 한다.
+  function fillLine(line){
+    var drop = false;
+    var out = line.replace(VAR_RE, function(m, name, kind){
+      name = name.trim();
+      if(name === '대상') return greetingFor();
+      if(name === '학과') return deptName();
+      if(name === '보내는사람') return deptSender();
+      if(name === '서명') return deptSignature();
+      var v = state.values[name];
+      if(kind === '날짜'){
+        if(!v){ drop = true; return ''; }
+        return formatDate(v);
       }
-      if(markDirtyFlag) dirty = true;
-    } else if(existing){
-      existing.remove();
-      if(markDirtyFlag) dirty = true;
-    }
+      v = (v || '').trim();
+      return v || '[' + name + ']';
+    });
+    return drop ? null : out;
   }
 
-  deadlineInput.addEventListener('input', function(){
-    applyDeadlineLine(true);
-  });
+  function fillText(text){
+    var lines = [];
+    text.split('\n').forEach(function(line){
+      var f = fillLine(line);
+      if(f !== null) Array.prototype.push.apply(lines, f.split('\n'));   // 여러줄 값은 줄을 나눠 넣는다
+    });
+    // 날짜 줄을 빼서 생긴 빈 문단이 겹치지 않게 정리
+    return lines.join('\n').replace(/\n{3,}/g, '\n\n').replace(/^\n+|\n+$/g, '');
+  }
 
   function generate(){
-    subjectInput.value = buildSubject();
-    mailBody.innerHTML = toHtml(buildBodyBase());
-    applyDeadlineLine(false);
+    var tpl = currentTpl();
+    subjectInput.value = fillText(tpl.subject || '').replace(/\n/g, ' ');
+    mailBody.innerHTML = toHtml(fillText(tpl.body || ''));
     updateMetaTo();
     dirty = false;
+    regenBar.style.display = 'none';
   }
+
+  // 입력값이 바뀌었을 때 — 미리보기를 직접 고친 상태면 덮어쓰지 않고 안내만 한다
+  function refresh(){
+    if(dirty){ regenBar.style.display = 'flex'; return; }
+    generate();
+  }
+
+  var regenBar = document.getElementById('regenBar');
+  document.getElementById('regenBtn').addEventListener('click', function(){
+    askConfirm('입력값으로 다시 만들기', '미리보기에서 직접 고친 내용이 사라지고, 틀과 입력값으로 다시 만듭니다. 계속할까요?', '다시 만들기', function(){
+      generate();
+    });
+  });
+
+  /* ---------- 틀 고르기 · 빈칸 입력칸 ---------- */
+  var tplChips = document.getElementById('tplChips');
+  var varSection = document.getElementById('varSection');
+  var varFields = document.getElementById('varFields');
+
+  function renderTplChips(){
+    tplChips.innerHTML = '';
+    templates.forEach(function(t){
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'chip-btn' + (t.id === state.tplId ? ' active' : '');
+      b.dataset.id = t.id;
+      b.textContent = t.name || '(이름 없음)';
+      tplChips.appendChild(b);
+    });
+  }
+
+  function renderVarFields(){
+    var vars = parseVars(currentTpl());
+    varSection.style.display = vars.length ? 'block' : 'none';
+    varFields.innerHTML = '';
+    vars.forEach(function(v){
+      var row = document.createElement('div');
+      row.className = 'var-row';
+      var label = document.createElement('label');
+      label.textContent = v.name + (v.kind === '날짜' ? ' (비우면 그 줄이 빠집니다)' : '');
+      var input;
+      if(v.kind === '여러줄'){
+        input = document.createElement('textarea');
+        input.rows = 4;
+      } else {
+        input = document.createElement('input');
+        input.type = v.kind === '날짜' ? 'date' : 'text';
+      }
+      input.className = 'text-input';
+      input.value = state.values[v.name] || '';
+      input.dataset.var = v.name;
+      label.htmlFor = input.id = 'var-' + Math.random().toString(36).slice(2, 8);
+      row.appendChild(label);
+      row.appendChild(input);
+      varFields.appendChild(row);
+    });
+  }
+
+  varFields.addEventListener('input', function(e){
+    var name = e.target.dataset && e.target.dataset.var;
+    if(!name) return;
+    state.values[name] = e.target.value;
+    refresh();
+  });
+
+  function selectTemplate(id){
+    state.tplId = id;
+    var t = currentTpl();
+    renderTplChips();
+    renderVarFields();
+    if(t.target) setTarget(t.target);
+    generate();
+  }
+
+  tplChips.addEventListener('click', function(e){
+    var btn = e.target.closest('button');
+    if(!btn || btn.dataset.id === state.tplId) return;
+    var go = function(){ selectTemplate(btn.dataset.id); };
+    if(dirty){
+      askConfirm('다른 틀로 바꾸기', '미리보기에서 직접 고친 내용이 사라집니다. 틀을 바꿀까요?', '바꾸기', go);
+    } else {
+      go();
+    }
+  });
 
   document.querySelectorAll('.toolbar-group button').forEach(function(btn){
     btn.addEventListener('click', function(){
@@ -821,11 +1059,10 @@
   });
 
   document.getElementById('resetBtn').addEventListener('click', function(){
-    state = { type:'class', target:'전체' };
-    selectSeg(typeGroup, state.type);
-    selectSeg(targetGroup, state.target);
-    targetCustom.style.display = 'none';
+    state.values = {};
     targetCustom.value = '';
+    setTarget(currentTpl().target || '전체');
+    renderVarFields();
     directEmailSection.style.display = 'none';
     directEmailForm.style.display = 'none';
     directEmailToggle.textContent = '+ 받는사람 이메일 추가';
@@ -834,7 +1071,6 @@
     addrAddToggle.textContent = '+ 새 주소 추가';
     clearEmailPicker(addrEmailPicker);
     addrName.value = '';
-    deadlineInput.value = '';
     recipientInput.value = '';
     renderAddressList();
     generate();
@@ -944,10 +1180,11 @@
     var id = btn.dataset.id;
     var entry = addressBook.filter(function(c){ return String(c.id) === id; })[0];
     var label = entry ? (entry.name ? (entry.name + '(' + entry.email + ')') : entry.email) : '이 주소';
-    if(!window.confirm(label + '를 주소록에서 삭제하시겠습니까?')) return;
-    addressBook = addressBook.filter(function(c){ return String(c.id) !== id; });
-    saveAddressBook();
-    renderAddressList();
+    askConfirm('주소 삭제', label + '를 주소록에서 삭제할까요?', '삭제', function(){
+      addressBook = addressBook.filter(function(c){ return String(c.id) !== id; });
+      saveAddressBook();
+      renderAddressList();
+    });
   });
 
   document.getElementById('addrAddBtn').addEventListener('click', function(){
@@ -1090,9 +1327,12 @@
       return;
     }
     var count = bccList.split(',').map(function(s){ return s.trim(); }).filter(Boolean).length;
-    var ok = window.confirm(count + '명에게 메일을 발송합니다.\n제목: ' + subjectInput.value + '\n\n계속할까요?');
-    if(!ok) return;
+    askConfirm('메일 발송', count + '명에게 메일을 발송합니다. (받는 사람은 서로 보이지 않는 숨은참조)\n제목: ' + subjectInput.value + '\n\n계속할까요?', '발송', function(){
+      sendNow(bccList, count);
+    });
+  });
 
+  function sendNow(bccList, count){
     var raw = buildRawMessage(signedInEmail, bccList, subjectInput.value, mailBody.innerText);
     sendBtn.disabled = true;
     sendBtn.textContent = '전송 중...';
@@ -1125,12 +1365,281 @@
       sendBtn.disabled = !(accessToken && signedInEmail);
       sendBtn.textContent = '메일 전송';
     });
+  }
+
+  /* ============================================================
+   * 확인 창 — window.confirm() 대신 쓴다 (Claude 앱 내장 브라우저 등은
+   * 기본 확인 창을 막고 자동으로 "취소"를 돌려준다)
+   * ============================================================ */
+  var confirmOk = null;
+  function askConfirm(title, msg, okLabel, onOk){
+    confirmOk = onOk;
+    document.getElementById('confirmTitle').textContent = title;
+    document.getElementById('confirmMsg').textContent = msg;
+    document.getElementById('confirmYes').textContent = okLabel || '확인';
+    document.getElementById('confirmOverlay').style.display = 'flex';
+  }
+  document.getElementById('confirmYes').addEventListener('click', function(){
+    var f = confirmOk; confirmOk = null;
+    document.getElementById('confirmOverlay').style.display = 'none';
+    if(f) f();
+  });
+  document.getElementById('confirmNo').addEventListener('click', function(){
+    confirmOk = null;
+    document.getElementById('confirmOverlay').style.display = 'none';
+  });
+  // 닫기 버튼 공통 (data-close="오버레이 id")
+  document.addEventListener('click', function(e){
+    var c = e.target.closest('[data-close]');
+    if(c) document.getElementById(c.dataset.close).style.display = 'none';
+  });
+
+  /* ============================================================
+   * 학과 설정
+   * ============================================================ */
+  function applyDeptToHeader(){
+    document.getElementById('eyebrowDept').textContent = '연성대학교 · ' + deptName();
+  }
+  document.getElementById('deptBtn').addEventListener('click', function(){
+    document.getElementById('deptName').value = dept.name || '';
+    document.getElementById('deptSender').value = dept.sender || '';
+    document.getElementById('deptSignature').value = dept.signature || '';
+    document.getElementById('deptModalOverlay').style.display = 'flex';
+  });
+  document.getElementById('deptSaveBtn').addEventListener('click', function(){
+    dept = {
+      name: document.getElementById('deptName').value.trim(),
+      sender: document.getElementById('deptSender').value.trim(),
+      signature: document.getElementById('deptSignature').value.trim()
+    };
+    saveJson(DEPT_KEY, dept);
+    applyDeptToHeader();
+    document.getElementById('deptModalOverlay').style.display = 'none';
+    refresh();
+    showToast('학과 설정을 저장했습니다');
+  });
+
+  /* ============================================================
+   * 틀 관리
+   * ============================================================ */
+  var editingTplId = null;
+  var tplList = document.getElementById('tplList');
+
+  function saveTemplates(){ saveJson(TPL_KEY, templates); }
+
+  function renderTplList(){
+    tplList.innerHTML = '';
+    templates.forEach(function(t, i){
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'tpl-item' + (t.id === editingTplId ? ' active' : '');
+      b.dataset.id = t.id;
+      b.innerHTML = '<span>' + escapeHtml(t.name || '(이름 없음)') + '</span>' +
+        '<span class="tpl-move"><span data-move="-1" title="위로">▲</span><span data-move="1" title="아래로">▼</span></span>';
+      tplList.appendChild(b);
+    });
+  }
+
+  function showTplDetect(){
+    var vars = parseVars({ subject: document.getElementById('tplSubject').value, body: document.getElementById('tplBody').value });
+    document.getElementById('tplDetect').textContent = vars.length
+      ? '입력칸이 생길 빈칸: ' + vars.map(function(v){ return v.name + (v.kind !== '글자' ? '(' + v.kind + ')' : ''); }).join(', ')
+      : '빈칸이 없습니다. 고정된 글로만 된 틀입니다.';
+  }
+
+  function editTpl(id){
+    editingTplId = id;
+    var t = null;
+    templates.forEach(function(x){ if(x.id === id) t = x; });
+    if(!t) return;
+    document.getElementById('tplName').value = t.name || '';
+    document.getElementById('tplTarget').value = t.target || '';
+    document.getElementById('tplSubject').value = t.subject || '';
+    document.getElementById('tplBody').value = t.body || '';
+    renderTplList();
+    showTplDetect();
+  }
+
+  function openTplManager(){
+    editTpl(state.tplId);
+    document.getElementById('tplModalOverlay').style.display = 'flex';
+  }
+  document.getElementById('tplManageBtn').addEventListener('click', openTplManager);
+  document.getElementById('tplManageBtn2').addEventListener('click', openTplManager);
+  document.getElementById('tplSubject').addEventListener('input', showTplDetect);
+  document.getElementById('tplBody').addEventListener('input', showTplDetect);
+
+  tplList.addEventListener('click', function(e){
+    var item = e.target.closest('.tpl-item');
+    if(!item) return;
+    var mv = e.target.closest('[data-move]');
+    if(mv){
+      var i = -1;
+      templates.forEach(function(x, k){ if(x.id === item.dataset.id) i = k; });
+      var j = i + Number(mv.dataset.move);
+      if(i < 0 || j < 0 || j >= templates.length) return;
+      var tmp = templates[i]; templates[i] = templates[j]; templates[j] = tmp;
+      saveTemplates(); renderTplList(); renderTplChips();
+      return;
+    }
+    editTpl(item.dataset.id);
+  });
+
+  document.getElementById('tplSaveBtn').addEventListener('click', function(){
+    var name = document.getElementById('tplName').value.trim();
+    if(!name){ showToast('틀 이름을 적어 주세요'); return; }
+    templates.forEach(function(t){
+      if(t.id !== editingTplId) return;
+      t.name = name;
+      t.target = document.getElementById('tplTarget').value;
+      t.subject = document.getElementById('tplSubject').value;
+      t.body = document.getElementById('tplBody').value;
+    });
+    saveTemplates();
+    renderTplList();
+    renderTplChips();
+    if(editingTplId === state.tplId){ renderVarFields(); refresh(); }
+    showToast('"' + name + '" 틀을 저장했습니다');
+  });
+
+  document.getElementById('tplNewBtn').addEventListener('click', function(){
+    var t = { id: newTplId(), name: '새 공지', target: '',
+      subject: '[공지] {제목}',
+      body: '안녕하세요, {대상}.\n{보내는사람}입니다.\n\n{내용:여러줄}\n\n※ 마감일은 {마감일:날짜}까지입니다.\n\n감사합니다.\n{서명}' };
+    templates.push(t);
+    saveTemplates();
+    renderTplChips();
+    editTpl(t.id);
+    document.getElementById('tplName').select();
+  });
+
+  document.getElementById('tplCopyBtn').addEventListener('click', function(){
+    var src = null;
+    templates.forEach(function(x){ if(x.id === editingTplId) src = x; });
+    if(!src) return;
+    var t = clone(src); t.id = newTplId(); t.name = (src.name || '틀') + ' (복사본)';
+    templates.push(t);
+    saveTemplates();
+    renderTplChips();
+    editTpl(t.id);
+  });
+
+  document.getElementById('tplDeleteBtn').addEventListener('click', function(){
+    if(templates.length <= 1){ showToast('틀은 하나 이상 있어야 합니다'); return; }
+    var t = null;
+    templates.forEach(function(x){ if(x.id === editingTplId) t = x; });
+    if(!t) return;
+    askConfirm('틀 삭제', '"' + t.name + '" 틀을 삭제할까요?', '삭제', function(){
+      templates = templates.filter(function(x){ return x.id !== t.id; });
+      saveTemplates();
+      if(state.tplId === t.id) selectTemplate(templates[0].id); else renderTplChips();
+      editTpl(templates[0].id);
+      document.getElementById('tplModalOverlay').style.display = 'flex';
+    });
+  });
+
+  /* ---------- 공유 링크: 틀 하나를 주소(#tpl=...)에 담는다. 서버에 아무것도 남지 않는다 ---------- */
+  function b64urlEncode(str){ return utf8ToBase64(str).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
+  function b64urlDecode(s){
+    s = s.replace(/-/g, '+').replace(/_/g, '/'); while(s.length % 4) s += '=';
+    var bin = atob(s), bytes = new Uint8Array(bin.length);
+    for(var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return new TextDecoder().decode(bytes);
+  }
+  document.getElementById('tplShareBtn').addEventListener('click', function(){
+    var t = null;
+    templates.forEach(function(x){ if(x.id === editingTplId) t = x; });
+    if(!t) return;
+    var payload = b64urlEncode(JSON.stringify({ name: t.name, target: t.target, subject: t.subject, body: t.body }));
+    var url = location.href.split('#')[0] + '#tpl=' + payload;
+    var done = function(ok){ showToast(ok ? '공유 링크를 복사했습니다. 받은 사람이 열면 이 틀이 추가됩니다' : '복사하지 못했습니다'); };
+    if(navigator.clipboard && navigator.clipboard.writeText){
+      navigator.clipboard.writeText(url).then(function(){ done(true); }).catch(function(){ done(legacyCopy(url)); });
+    } else { done(legacyCopy(url)); }
+  });
+
+  function checkSharedTemplate(){
+    var m = location.hash.match(/^#tpl=([A-Za-z0-9_-]+)$/);
+    if(!m) return;
+    var t;
+    try { t = JSON.parse(b64urlDecode(m[1])); } catch(e){ showToast('공유 링크를 읽지 못했습니다'); return; }
+    if(!t || !t.name || typeof t.body !== 'string') return;
+    history.replaceState(null, '', location.pathname + location.search);
+    askConfirm('공유받은 틀', '"' + t.name + '" 틀을 내 틀 목록에 추가할까요?', '추가', function(){
+      var nt = { id: newTplId(), name: String(t.name).slice(0, 30), target: t.target || '',
+        subject: String(t.subject || '').slice(0, 120), body: String(t.body).slice(0, 5000) };
+      templates.push(nt);
+      saveTemplates();
+      selectTemplate(nt.id);
+      showToast('"' + nt.name + '" 틀을 추가했습니다');
+    });
+  }
+
+  /* ============================================================
+   * 내 설정 내보내기 / 가져오기 (틀 + 학과 설정 + 주소록, JSON 파일 하나)
+   * ============================================================ */
+  document.getElementById('exportBtn').addEventListener('click', function(){
+    var data = { app: 'notice-mail', version: 2, exportedAt: new Date().toISOString(),
+      dept: dept, templates: templates, addressBook: addressBook };
+    var blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+    var a = document.createElement('a');
+    var d = new Date();
+    a.href = URL.createObjectURL(blob);
+    a.download = '공지메일_설정_' + deptName() + '_' + d.getFullYear() + String(d.getMonth() + 1).padStart(2, '0') + String(d.getDate()).padStart(2, '0') + '.json';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function(){ URL.revokeObjectURL(a.href); }, 1000);
+    showToast('설정 파일을 내려받았습니다 (틀 ' + templates.length + '개, 주소 ' + addressBook.length + '개)');
+  });
+
+  document.getElementById('importBtn').addEventListener('click', function(){ document.getElementById('importFile').click(); });
+  document.getElementById('importFile').addEventListener('change', function(){
+    var file = this.files && this.files[0];
+    this.value = '';
+    if(!file) return;
+    var reader = new FileReader();
+    reader.onload = function(){
+      var data;
+      try { data = JSON.parse(reader.result); } catch(e){ showToast('설정 파일을 읽지 못했습니다'); return; }
+      if(!data || data.app !== 'notice-mail'){ showToast('공지 메일 작성기의 설정 파일이 아닙니다'); return; }
+      var inTpls = Array.isArray(data.templates) ? data.templates.filter(function(t){ return t && t.name && typeof t.body === 'string'; }) : [];
+      var known = {}; addressBook.forEach(function(c){ known[String(c.email).toLowerCase()] = true; });
+      var inAddr = Array.isArray(data.addressBook) ? data.addressBook.filter(function(c){
+        return c && c.email && !known[String(c.email).toLowerCase()];
+      }) : [];
+      var msg = '틀 ' + inTpls.length + '개를 추가합니다 (이름이 같으면 "(가져옴)"을 붙입니다).\n' +
+        '주소 ' + inAddr.length + '개를 추가합니다 (이미 있는 주소는 건너뜁니다).\n' +
+        (data.dept ? '학과 설정을 "' + (data.dept.name || '') + '"(으)로 바꿉니다.\n' : '') + '\n가져올까요?';
+      askConfirm('설정 가져오기', msg, '가져오기', function(){
+        var names = {}; templates.forEach(function(t){ names[t.name] = true; });
+        inTpls.forEach(function(t){
+          templates.push({ id: newTplId(), name: names[t.name] ? t.name + ' (가져옴)' : String(t.name).slice(0, 30),
+            target: t.target || '', subject: String(t.subject || ''), body: String(t.body) });
+        });
+        inAddr.forEach(function(c){
+          addressBook.push({ id: String(Date.now()) + Math.random().toString(36).slice(2, 7),
+            email: String(c.email), name: String(c.name || ''), group: ADDR_GROUPS.indexOf(c.group) !== -1 ? c.group : '1학년' });
+        });
+        if(data.dept){ dept = { name: String(data.dept.name || ''), sender: String(data.dept.sender || ''), signature: String(data.dept.signature || '') }; saveJson(DEPT_KEY, dept); }
+        saveTemplates();
+        saveAddressBook();
+        applyDeptToHeader();
+        renderTplChips();
+        renderAddressList();
+        refresh();
+        showToast('가져왔습니다');
+      });
+    };
+    reader.readAsText(file);
   });
 
   updateAuthUI();
   updateClientIdStatus();
-  renderAddressList();
+  applyDeptToHeader();
+  renderTplChips();
+  renderVarFields();
+  setTarget(currentTpl().target || '전체');
   generate();
+  checkSharedTemplate();
   setTimeout(initGoogleAuth, 300);
 })();
 </script>
