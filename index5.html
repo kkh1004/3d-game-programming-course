@@ -36,7 +36,7 @@
   .bg-glow::after{width:520px;height:520px;background:var(--a2);top:80px;right:-220px;opacity:.18}
   .wrap{position:relative;z-index:1;max-width:1180px;margin:0 auto;padding:0 24px}
 
-  header.app-header{padding:72px 0 40px}
+  header.app-header{padding-top:72px;padding-bottom:40px}   /* 좌우 여백은 .wrap 의 것을 쓴다 */
   .eyebrow{
     display:inline-flex;align-items:center;gap:9px;
     font-size:13px;letter-spacing:.06em;color:var(--muted);
@@ -62,7 +62,7 @@
   .notice-box code{background:rgba(0,0,0,.25);padding:1px 6px;border-radius:5px;font-size:12px}
 
   main.composer{
-    display:grid;grid-template-columns:380px 1fr;gap:20px;
+    display:grid;grid-template-columns:380px minmax(0,1fr);gap:20px;
     padding-bottom:80px;align-items:start;
   }
   .panel{
@@ -351,11 +351,22 @@
   @media (max-width:760px){ .tpl-layout{grid-template-columns:1fr} .tpl-list{max-height:180px} }
 
   @media (max-width:900px){
-    main.composer{grid-template-columns:1fr}
+    /* minmax(0,1fr): 안쪽 요소가 넓어도 칸이 화면보다 커지지 않게 */
+    main.composer{grid-template-columns:minmax(0,1fr)}
   }
+  .panel{min-width:0}
   @media (max-width:560px){
-    header.app-header{padding:56px 0 32px}
-    .panel{padding:20px}
+    .wrap{padding-left:16px;padding-right:16px}
+    header.app-header{padding-top:48px;padding-bottom:28px}
+    .panel{padding:18px 16px}
+    .header-actions .ghost-btn{flex:1 1 calc(50% - 8px)}
+    .modal-overlay{padding:12px}
+    .modal-box{padding:20px 16px}
+    .meta-row{align-items:flex-start}
+    .meta-k{width:52px}
+    /* 아이폰은 16px 보다 작은 입력칸을 누르면 화면을 확대해 버린다 */
+    .text-input,.subject-input,.addr-add-row input,.addr-add-row select,
+    .email-picker input,.email-picker select,textarea,input,select{font-size:16px}
     .seg-group{grid-template-columns:1fr 1fr}
     .mail-body{padding:22px 18px 28px;font-size:15px}
   }
