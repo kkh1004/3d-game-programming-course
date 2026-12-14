@@ -34,7 +34,7 @@
 | `index.html` | **메인 허브** | 게임 "스테이지 선택" 스타일 첫 화면. 카드: index3 · index4 · index5 · index6 + 별도 저장소 `grade-check`(성적 조회, `https://kkh1004.github.io/grade-check/`). `index2` 는 카드에서 뺐다(파일은 그대로 서비스). 앱을 추가·삭제하면 카드도 함께 고친다 | 약 300줄 | 없음 | — |
 | `index5.html` | **공지 메일 작성기** | 학과가 직접 만든 공지 틀(빈칸 입력) + 대상 → 메일 초안 → Gmail 숨은참조 발송. 틀·학과 설정·주소록은 브라우저 저장, 파일로 내보내기/가져오기 | 약 1,600줄 | Google OAuth + Gmail API | [docs/01-공지메일작성기.md](docs/01-공지메일작성기.md) |
 | `index2.html` | **과목 소개페이지** | 3D게임프로그래밍 홍보용 정적 랜딩 페이지 | 557줄 | 없음 | [docs/02-과목소개페이지.md](docs/02-과목소개페이지.md) |
-| `index3.html` | **프로젝트팀 관리 시스템** (v1.7) | 명단 업로드 → 팀 배정 → 팀원 상호평가 → 결과 집계 | 2,859줄 | Apps Script `Code.gs` | [docs/03-프로젝트팀관리.md](docs/03-프로젝트팀관리.md) |
+| `index3.html` | **프로젝트팀 관리 시스템** (v1.8) | 명단 업로드 → 팀 배정 → 팀원 상호평가 → 결과 집계 | 약 3,400줄 | Apps Script `Code.gs` | [docs/03-프로젝트팀관리.md](docs/03-프로젝트팀관리.md) |
 | `index6.html` | **교내 전화번호부** (v1.2) | 행정부서·학과 담당자 번호 검색, 모바일에서 바로 전화, 편집 모드 | 약 900줄 | Apps Script `Phonebook.gs` | [docs/06-전화번호부.md](docs/06-전화번호부.md) |
 | `index4.html` | **시간표 생성기** (v1.15) | 과목·강의실 등록 → 드래그로 시간표 배치 → 교수별 시수 집계 | 3,193줄 | Apps Script `Timetable.gs` | [docs/04-시간표생성기.md](docs/04-시간표생성기.md) |
 
@@ -43,7 +43,7 @@
 | 경로 | 소속 | 설명 |
 |---|---|---|
 | `docs/00-이어서-작업하기.md` | 공용 | **작업 진행 상황·인계 문서. 작업을 마칠 때 갱신한다** |
-| `apps-script/Code.gs` | index3 전용 | 팀 관리 공유 데이터 백엔드 (605줄) |
+| `apps-script/Code.gs` | index3 전용 | 팀 관리 공유 데이터 백엔드 (약 630줄) |
 | `apps-script/Timetable.gs` | index4 전용 | 시간표 공유 데이터 백엔드 (216줄) |
 | `apps-script/Phonebook.gs` | index6 전용 | 전화번호부 데이터 백엔드. **전화번호는 이 서버의 시트에만 있고 저장소에는 없다** |
 | `img/favicon.png` | 공용 | 파비콘 |
@@ -72,7 +72,7 @@
 
 | 앱 | 현재 | 표시 위치 |
 |---|---|---|
-| `index3.html` 프로젝트팀 관리 | **v1.7** | 상단 배지(`verBadge`) + 푸터(`verFooter`) |
+| `index3.html` 프로젝트팀 관리 | **v1.8** | 상단 배지(`verBadge`) + 푸터(`verFooter`) |
 | `index4.html` 시간표 생성기 | **v1.15** | 상단 배지(`verBadge`) + 푸터(`verFooter`) |
 | `index6.html` 교내 전화번호부 | **v1.2** | 상단 제목 옆 배지(`verBadge`) |
 

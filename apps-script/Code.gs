@@ -595,6 +595,21 @@ function applyAction(store, action, payload, password) {
       return { ok: true, message: 'student password reset' };
     }
 
+    /* 여러 학생의 비밀번호를 한 번에 지운다 (v1.8) — 학년별·팀별 일괄 초기화.
+     * 비밀번호(studentAuth)만 지우고, 제출한 점수·팀 배정·명단은 그대로 둔다.
+     * 학생은 다음에 들어올 때 새 비밀번호를 만들고, 이미 낸 점수를 이어서 볼 수 있다. */
+    case 'resetStudentPasswords': {
+      if (password !== store.password) return { ok: false, error: 'wrong password' };
+      var rpIds = Array.isArray(payload.studentIds) ? payload.studentIds : [];
+      if (!rpIds.length) return { ok: false, error: 'bad payload' };
+      var rpCleared = 0;
+      rpIds.forEach(function (sid) {
+        sid = String(sid);
+        if (state.studentAuth[sid]) { delete state.studentAuth[sid]; rpCleared++; }
+      });
+      return { ok: true, message: 'student passwords reset: ' + rpCleared, data: { cleared: rpCleared } };
+    }
+
     case 'resetAll':
       if (password !== store.password) return { ok: false, error: 'wrong password' };
       store.state = emptyState();

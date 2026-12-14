@@ -603,6 +603,7 @@
           <span class="eval-hint" id="resultsSubmitStatus"></span>
           <div class="team-toolbar-actions">
             <button type="button" class="ghost-btn" id="resultsRefreshBtn">새로고침</button>
+            <button type="button" class="ghost-btn" id="bulkPwBtn">비밀번호 일괄 초기화</button>
             <button type="button" class="ghost-btn" id="resultsClearBtn">평가 결과 초기화</button>
           </div>
         </div>
@@ -672,6 +673,29 @@
     </div>
     <div class="modal-actions">
       <button type="button" class="apply-btn" id="clearEvalConfirmBtn">평가 결과 초기화 실행</button>
+    </div>
+  </div>
+</div>
+
+<!-- 비밀번호 일괄 초기화 (v1.8) — 학년별·팀별로 학생 평가용 비밀번호만 지운다 -->
+<div class="modal-overlay" id="bulkPwOverlay" style="display:none">
+  <div class="modal-box">
+    <div class="modal-header">
+      <h3>학생 비밀번호 일괄 초기화</h3>
+      <button type="button" class="modal-close" id="bulkPwClose">×</button>
+    </div>
+    <p class="eval-hint">비밀번호를 잊은 학생들의 평가용 비밀번호를 한 번에 지웁니다.
+      <b>제출한 점수와 팀 배정·명단은 그대로 남습니다.</b> 학생은 다음에 들어올 때 새 비밀번호를 만들고, 이미 낸 점수를 이어서 볼 수 있습니다.</p>
+    <div class="field-row">
+      <label class="eval-hint"><input type="radio" name="bulkPwScope" value="grade" checked> <span id="bulkPwGradeLabel">현재 학년 전체</span></label>
+    </div>
+    <div class="field-row">
+      <label class="eval-hint"><input type="radio" name="bulkPwScope" value="team"> 팀 하나만</label>
+      <select id="bulkPwTeam" class="input-field" style="margin-top:6px"></select>
+    </div>
+    <p class="eval-hint" id="bulkPwPreview"></p>
+    <div class="modal-actions">
+      <button type="button" class="apply-btn" id="bulkPwConfirmBtn">비밀번호 초기화</button>
     </div>
   </div>
 </div>
@@ -781,7 +805,7 @@
    *
    * 커밋 메시지 끝에도 같은 값을 (v1.1) 형식으로 붙인다.
    * ============================================================ */
-  var APP_VERSION = '1.7';
+  var APP_VERSION = '1.8';
 
   var ROLES = ['기획', '아트', '개발'];
   var INDIVIDUAL_GRADES = ['2', '3'];
@@ -991,7 +1015,7 @@
   // (작성 중인 내용이 날아가는 것을 막기 위함)
   function uiBusy(){
     var ids = ['resetModalOverlay', 'uploadModeModalOverlay', 'resultDetailModalOverlay',
-               'pwPromptOverlay', 'pwSettingsOverlay', 'clearEvalOverlay'];
+               'pwPromptOverlay', 'pwSettingsOverlay', 'clearEvalOverlay', 'bulkPwOverlay'];
     for(var i = 0; i < ids.length; i++){
       var el = document.getElementById(ids[i]);
       if(el && el.style.display !== 'none') return true;
@@ -3116,6 +3140,169 @@
         renderResultsList(currentResultsGrade);
         showToast(what + ' 평가 결과를 초기화했습니다');
       });
+    });
+  });
+
+  /* ============================================================
+   * 학생 비밀번호 일괄 초기화 (v1.8) — 학년 전체 또는 팀 하나.
+   *
+   * 비밀번호(studentAuth)만 지운다. 제출 점수·팀 배정·명단은 그대로다.
+   * 대상은 "비밀번호를 만든 학생(authedIds)" 중
+   *   - 학년: 그 학년 팀에 배정된 학생 + 아직 배정 안 된 그 학년 명단 학생
+   *   - 팀:   그 팀(또는 개인프로젝트)에 배정된 학생
+   * 결과 탭 잠금을 풀 때 확인한 교수 비밀번호(resultsPassword)를 그대로 쓴다.
+   *
+   * 서버가 resetStudentPasswords 를 모르면(Code.gs 를 아직 재배포하지 않음)
+   * 한 명씩 지우는 예전 액션(resetStudentPassword)으로 차례로 처리한다.
+   * ============================================================ */
+  function bulkPwTargets(scope, teamId){
+    var g = String(currentResultsGrade);
+    return state.authedIds.filter(function(sid){
+      var info = state.assignedMap[sid];
+      if(scope === 'team'){
+        if(!info || String(info.grade) !== g) return false;
+        return teamId === 'individual' ? info.target === 'individual' : info.target === teamId;
+      }
+      if(info) return String(info.grade) === g;
+      var s = studentById(sid);
+      return !!s && String(s.grade) === g;
+    });
+  }
+
+  function bulkPwScope(){
+    var scope = 'grade';
+    var radios = document.getElementsByName('bulkPwScope');
+    for(var i = 0; i < radios.length; i++){ if(radios[i].checked) scope = radios[i].value; }
+    return scope;
+  }
+
+  function renderBulkPwPreview(){
+    var scope = bulkPwScope();
+    var teamId = document.getElementById('bulkPwTeam').value;
+    var ids = bulkPwTargets(scope, teamId);
+    var names = ids.map(function(sid){ var s = studentById(sid); return s ? s.name : sid; });
+    var preview = document.getElementById('bulkPwPreview');
+    var btn = document.getElementById('bulkPwConfirmBtn');
+    if(!ids.length){
+      preview.textContent = '이 범위에는 비밀번호를 만든 학생이 없습니다.';
+      btn.disabled = true;
+      btn.textContent = '비밀번호 초기화';
+      return;
+    }
+    preview.textContent = '대상 ' + ids.length + '명: ' + names.slice(0, 12).join(', ') +
+      (names.length > 12 ? ' 외 ' + (names.length - 12) + '명' : '');
+    btn.disabled = false;
+    btn.textContent = ids.length + '명 비밀번호 초기화';
+  }
+
+  function openBulkPwModal(){
+    if(!resultsPassword){
+      showToast('결과 탭 잠금을 먼저 풀어 주세요');
+      return;
+    }
+    var g = String(currentResultsGrade);
+    var gd = state.teamsByGrade[g] || { teams: [] };
+    var sel = document.getElementById('bulkPwTeam');
+    sel.innerHTML = '';
+    (gd.teams || []).forEach(function(team){
+      var n = bulkPwTargets('team', team.id).length;
+      var opt = document.createElement('option');
+      opt.value = team.id;
+      opt.textContent = teamFullName(team, g) + ' — 비밀번호 ' + n + '명';
+      sel.appendChild(opt);
+    });
+    if(gd.individual && gd.individual.length){
+      var io = document.createElement('option');
+      io.value = 'individual';
+      io.textContent = '개인프로젝트 — 비밀번호 ' + bulkPwTargets('team', 'individual').length + '명';
+      sel.appendChild(io);
+    }
+    sel.disabled = !sel.options.length;
+    document.getElementById('bulkPwGradeLabel').textContent =
+      g + '학년 전체 — 비밀번호 ' + bulkPwTargets('grade').length + '명';
+    var radios = document.getElementsByName('bulkPwScope');
+    for(var i = 0; i < radios.length; i++) radios[i].checked = radios[i].value === 'grade';
+    renderBulkPwPreview();
+    document.getElementById('bulkPwOverlay').style.display = 'flex';
+  }
+  function closeBulkPwModal(){
+    document.getElementById('bulkPwOverlay').style.display = 'none';
+  }
+
+  document.getElementById('bulkPwBtn').addEventListener('click', openBulkPwModal);
+  document.getElementById('bulkPwClose').addEventListener('click', closeBulkPwModal);
+  document.getElementById('bulkPwOverlay').addEventListener('click', function(e){
+    if(e.target === this) closeBulkPwModal();
+  });
+  Array.prototype.forEach.call(document.getElementsByName('bulkPwScope'), function(r){
+    r.addEventListener('change', renderBulkPwPreview);
+  });
+  document.getElementById('bulkPwTeam').addEventListener('change', function(){
+    var radios = document.getElementsByName('bulkPwScope');
+    for(var i = 0; i < radios.length; i++) radios[i].checked = radios[i].value === 'team';
+    renderBulkPwPreview();
+  });
+
+  function finishBulkPw(cleared, what){
+    closeBulkPwModal();
+    renderResultsList(currentResultsGrade);
+    showToast(what + ' 학생 ' + cleared + '명의 비밀번호를 초기화했습니다');
+  }
+
+  // 예전 서버용 — 한 명씩 차례로 지운다
+  function bulkPwOneByOne(ids, what){
+    var i = 0, cleared = 0;
+    var btn = document.getElementById('bulkPwConfirmBtn');
+    (function next(){
+      if(i >= ids.length){ btn.disabled = false; finishBulkPw(cleared, what); return; }
+      btn.textContent = '초기화 중… (' + (i + 1) + '/' + ids.length + ')';
+      callServer('resetStudentPassword', { studentId: ids[i] }, resultsPassword, function(res){
+        if(res && res.ok && res.state){
+          state = normalizeState(res.state);
+          saveState();
+          markStateSynced();
+          cleared++;
+        } else if(res && res.error === 'wrong password'){
+          btn.disabled = false;
+          showToast('비밀번호가 바뀌었습니다. 결과 탭을 다시 열어 주세요');
+          return;
+        }
+        i++;
+        next();
+      });
+    })();
+  }
+
+  document.getElementById('bulkPwConfirmBtn').addEventListener('click', function(){
+    var scope = bulkPwScope();
+    var teamId = document.getElementById('bulkPwTeam').value;
+    var ids = bulkPwTargets(scope, teamId);
+    if(!ids.length) return;
+    var sel = document.getElementById('bulkPwTeam');
+    var what = scope === 'team'
+      ? (sel.options[sel.selectedIndex] ? sel.options[sel.selectedIndex].textContent.split(' — ')[0] : '선택한 팀')
+      : currentResultsGrade + '학년';
+    var btn = this;
+    btn.disabled = true;
+    btn.textContent = '초기화 중…';
+    callServer('resetStudentPasswords', { studentIds: ids }, resultsPassword, function(res){
+      if(res && res.ok && res.state){
+        state = normalizeState(res.state);
+        saveState();
+        markStateSynced();
+        btn.disabled = false;
+        finishBulkPw(res.data && typeof res.data.cleared === 'number' ? res.data.cleared : ids.length, what);
+        return;
+      }
+      if(res && res.error === 'unknown action'){
+        bulkPwOneByOne(ids, what);   // Code.gs 재배포 전 — 한 명씩 처리
+        return;
+      }
+      btn.disabled = false;
+      renderBulkPwPreview();
+      showToast('초기화에 실패했습니다: ' + (!res ? '서버에 연결할 수 없습니다'
+        : res.error === 'wrong password' ? '비밀번호가 바뀌었습니다. 결과 탭을 다시 열어 주세요'
+        : (res.error || '알 수 없는 오류')));
     });
   });
 
