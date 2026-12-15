@@ -281,6 +281,11 @@
   .input-field:focus{outline:none;border-color:rgba(124,92,255,.6)}
   /* 비밀번호 입력칸은 다른 입력칸의 절반 높이로 */
   input[type="password"].input-field{padding:5px 14px}
+  /* 비밀번호 일괄 초기화의 팀 선택 — 세로로 늘어나지 않게, 펼친 목록도 어두운 바탕에 밝은 글자 */
+  select.input-field{flex:0 0 auto;display:block;width:100%;height:auto;padding:9px 12px;
+    background-color:#15151f;color-scheme:dark;cursor:pointer}
+  select.input-field option{background:#15151f;color:var(--text)}
+  select.input-field:disabled{opacity:.5;cursor:not-allowed}
 
   /* ---------- 평가 결과 검색 ---------- */
   .results-search-row{
@@ -805,7 +810,7 @@
    *
    * 커밋 메시지 끝에도 같은 값을 (v1.1) 형식으로 붙인다.
    * ============================================================ */
-  var APP_VERSION = '1.8';
+  var APP_VERSION = '1.9';
 
   var ROLES = ['기획', '아트', '개발'];
   var INDIVIDUAL_GRADES = ['2', '3'];
