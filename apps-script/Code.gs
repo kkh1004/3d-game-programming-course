@@ -13,7 +13,8 @@
  * 배포해야 바뀐 내용이 반영됩니다. (URL은 그대로 유지됩니다)
  *
  * 데이터는 스크립트가 자동 생성한 구글 시트에 JSON 문자열로 저장됩니다.
- *   A열 1행부터 = 상태 JSON 을 4만 자씩 나눈 조각 (앞에 '~') / B1 = 교수 비밀번호
+ *   A열 1행부터 = 상태 JSON 을 4만 자씩 나눈 조각 (앞에 '~') / B1 = 교수(관리) 비밀번호
+ *   B2 = 조회용 비밀번호 — 평가 결과 보기만 가능 (비어 있으면 사용 안 함)
  *   (한 칸 5만 자 한도 때문에 나눠 저장한다 — readStateText / writeStateText)
  *
  * ⚠️ 공개 범위
@@ -169,7 +170,9 @@ function readStore() {
   if (typeof state.evalEnabled !== 'boolean') state.evalEnabled = false;
   migrateTeamSections(state);
   var pw = sheet.getRange('B1').getValue();
-  return { state: state, password: pw ? String(pw) : DEFAULT_PASSWORD };
+  // B2 = 조회용 비밀번호 (평가 결과 보기 전용, 비어 있으면 사용 안 함)
+  var viewer = sheet.getRange('B2').getValue();
+  return { state: state, password: pw ? String(pw) : DEFAULT_PASSWORD, viewerPassword: viewer ? String(viewer) : '' };
 }
 
 /* ============================================================
@@ -241,10 +244,11 @@ function sortTeams(gd) {
   gd.teams.sort(function (a, b) { return teamNumberOf(a.id) - teamNumberOf(b.id); });
 }
 
-function writeStore(state, password) {
+function writeStore(state, password, viewerPassword) {
   var sheet = getSheet();
   writeStateText(sheet, JSON.stringify(state));
   if (password) sheet.getRange('B1').setValue(password);
+  if (viewerPassword !== undefined) sheet.getRange('B2').setValue(viewerPassword);
 }
 
 function jsonOut(obj) {
@@ -277,7 +281,7 @@ function publicState(state) {
 
 function doGet() {
   var store = readStore();
-  return jsonOut({ ok: true, state: publicState(store.state), hint: maskPassword(store.password) });
+  return jsonOut({ ok: true, state: publicState(store.state), hint: maskPassword(store.password), viewerSet: !!store.viewerPassword });
 }
 
 function doPost(e) {
@@ -300,14 +304,15 @@ function doPost(e) {
     var result = applyAction(store, req.action, req.payload || {}, req.password);
     if (!result.ok) return jsonOut(result);
     // 조회만 하는 동작(readOnly)은 시트에 쓰지 않는다
-    if (!result.readOnly) writeStore(store.state, result.newPassword);
+    if (!result.readOnly) writeStore(store.state, result.newPassword, result.newViewerPassword);
     // 비밀번호가 바뀌었으면 바뀐 값 기준으로 힌트를 내려준다
     var effectivePw = result.newPassword || store.password;
     var out = {
       ok: true,
       state: publicState(store.state),
       message: result.message,
-      hint: maskPassword(effectivePw)
+      hint: maskPassword(effectivePw),
+      viewerSet: result.newViewerPassword !== undefined ? !!result.newViewerPassword : !!store.viewerPassword
     };
     // 본인 평가 / 교수용 결과처럼 비밀번호를 확인한 뒤에만 주는 데이터
     if (result.data !== undefined) out.data = result.data;
@@ -584,14 +589,28 @@ function applyAction(store, action, payload, password) {
     }
 
     // 교수용 — 전체 평가 결과. 교수 비밀번호를 확인한 뒤에만 내려준다.
+    /* 평가 결과 보기 — 관리 비밀번호 또는 조회용 비밀번호(B2)로 열 수 있다.
+     * 조회용으로 열면 role: 'viewer'. 초기화·삭제 같은 다른 동작은 모두
+     * 관리 비밀번호(store.password)만 확인하므로 조회용으로는 거절된다. */
     case 'getResults': {
-      if (password !== store.password) return { ok: false, error: 'wrong password' };
+      var grRole = password === store.password ? 'admin'
+        : (store.viewerPassword && password === store.viewerPassword) ? 'viewer' : null;
+      if (!grRole) return { ok: false, error: 'wrong password' };
       return {
         ok: true,
         readOnly: true,
         message: 'results',
-        data: { evaluations: state.evaluations }
+        data: { evaluations: state.evaluations, role: grRole }
       };
+    }
+
+    /* 조회용 비밀번호 설정·해제 — 관리 비밀번호가 필요하다. 빈 값이면 해제. */
+    case 'setViewerPassword': {
+      if (password !== store.password) return { ok: false, error: 'wrong password' };
+      var vp = String(payload.viewerPassword || '');
+      if (vp && vp.length < 4) return { ok: false, error: 'password too short' };
+      if (vp && vp === store.password) return { ok: false, error: 'same as admin' };
+      return { ok: true, message: vp ? 'viewer password set' : 'viewer password cleared', newViewerPassword: vp };
     }
 
     /* 평가 결과 초기화 — 학년을 주면 그 학년 팀에 배정된 학생의 평가만,
@@ -665,6 +684,7 @@ function applyAction(store, action, payload, password) {
     case 'changePassword':
       if (password !== store.password) return { ok: false, error: 'wrong password' };
       if (!payload.newPassword) return { ok: false, error: 'empty password' };
+      if (store.viewerPassword && payload.newPassword === store.viewerPassword) return { ok: false, error: 'same as viewer' };
       return { ok: true, message: 'password changed', newPassword: payload.newPassword };
 
     case 'verifyPassword':

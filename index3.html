@@ -345,6 +345,8 @@
   .modal-actions{display:flex;gap:10px;margin-top:16px;flex-wrap:wrap}
   .pw-hint-text{font-size:12px;color:var(--dim);margin:8px 0 4px;letter-spacing:.08em}
   .field-row{display:flex;flex-direction:column;gap:8px}
+  /* 세로로 쌓는 줄에서는 입력칸이 flex-basis(140px)만큼 세로로 늘어나지 않게 */
+  .field-row > .input-field{flex:0 0 auto}
   .change-pw-section{margin-top:18px;border-top:1px solid var(--stroke);padding-top:16px}
 
   /* ---------- UPLOAD FORMAT GUIDE ---------- */
@@ -607,6 +609,7 @@
         <div class="team-toolbar">
           <span class="eval-hint" id="resultsSubmitStatus"></span>
           <div class="team-toolbar-actions">
+            <span class="eval-hint" id="resultsViewerBadge" style="display:none">조회 전용</span>
             <button type="button" class="ghost-btn" id="resultsRefreshBtn">새로고침</button>
             <button type="button" class="ghost-btn" id="bulkPwBtn">비밀번호 일괄 초기화</button>
             <button type="button" class="ghost-btn" id="resultsClearBtn">평가 결과 초기화</button>
@@ -746,6 +749,22 @@
     </div>
 
     <div class="change-pw-section">
+      <h4 style="margin:0 0 6px">조회용 비밀번호 (평가 결과 보기 전용)</h4>
+      <p class="eval-hint" style="margin:0 0 10px">다른 교수님께 드리는 비밀번호입니다. 이 비밀번호로는 <b>평가 결과 탭을 보기만</b> 할 수 있고, 초기화·삭제·명단 변경은 할 수 없습니다.</p>
+      <div class="pw-hint-text" id="viewerPwStatus"></div>
+      <div class="field-row">
+        <input type="password" id="viewerAdminPwInput" class="input-field" placeholder="관리 비밀번호 (위의 현재 비밀번호)">
+      </div>
+      <div class="field-row" style="margin-top:8px">
+        <input type="password" id="viewerPwInput" class="input-field" placeholder="새 조회용 비밀번호 (4자 이상)">
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="ghost-btn" id="viewerPwClearBtn">조회용 비밀번호 해제</button>
+        <button type="button" class="apply-btn" id="viewerPwSaveBtn">조회용 비밀번호 저장</button>
+      </div>
+    </div>
+
+    <div class="change-pw-section">
       <button type="button" class="ghost-btn" id="exportStateBtn">고급 · 현재 상태 내보내기</button>
       <div id="exportSection" style="display:none;margin-top:14px">
         <p class="eval-hint">서버 없이 쓰던 시절의 백업 기능입니다. 아래 코드를 <code>index3.html</code>의 <code>SEED_STATE</code>에 붙여넣으면 서버가 없어도 명단과 팀 구성이 기본값으로 보입니다. 기여도 평가 점수는 공개 파일에 노출되지 않도록 담지 않습니다.</p>
@@ -810,7 +829,7 @@
    *
    * 커밋 메시지 끝에도 같은 값을 (v1.1) 형식으로 붙인다.
    * ============================================================ */
-  var APP_VERSION = '1.10';
+  var APP_VERSION = '1.11';
 
   var ROLES = ['기획', '아트', '개발'];
   var INDIVIDUAL_GRADES = ['2', '3'];
@@ -902,8 +921,10 @@
   // 모든 화면이 같은(최신) 힌트를 보게 하기 위해 서버 값을 우선 쓴다.
   var serverHint = null;
 
+  var serverViewerSet = null;   // 조회용 비밀번호가 설정돼 있는지 (서버가 알려줌)
   function noteHint(res){
     if(res && res.hint) serverHint = res.hint;
+    if(res && typeof res.viewerSet === 'boolean') serverViewerSet = res.viewerSet;
   }
 
   function currentHint(){
@@ -914,6 +935,7 @@
   function refreshHintLabels(){
     var el = document.getElementById('pwSettingsHint');
     if(el) el.textContent = '현재 비밀번호 힌트: ' + currentHint();
+    refreshViewerStatus();
   }
 
   /* ============================================================
@@ -1278,6 +1300,7 @@
   /* 교수 비밀번호로 받아온 전체 평가 결과. 결과 탭을 열 때만 채워지고,
    * 그 전에는 이 브라우저에 아예 존재하지 않는다. */
   var resultsEvaluations = null;
+  var resultsRole = null;       // 'admin' 또는 'viewer'(조회용 비밀번호로 연 경우)
   var resultsPassword = null;   // 결과 새로고침에 다시 쓰려고 잠금 해제 때 기억
 
   function hasSubmitted(studentId){
@@ -1619,6 +1642,8 @@
     document.getElementById('newPwConfirmInput').value = '';
     document.getElementById('exportSection').style.display = 'none';
     document.getElementById('exportOutput').value = '';
+    document.getElementById('viewerAdminPwInput').value = '';
+    document.getElementById('viewerPwInput').value = '';
     refreshHintLabels();
     pwSettingsOverlay.style.display = 'flex';
     // 힌트가 오래된 값일 수 있으니 서버에서 최신 값을 다시 받아온다
@@ -1632,6 +1657,45 @@
   document.getElementById('pwSettingsClose').addEventListener('click', closePwSettings);
   pwSettingsOverlay.addEventListener('click', function(e){
     if(e.target === pwSettingsOverlay) closePwSettings();
+  });
+
+  /* ---------- 조회용 비밀번호 (평가 결과 보기 전용) ---------- */
+  function refreshViewerStatus(){
+    var el = document.getElementById('viewerPwStatus');
+    if(!el) return;
+    el.textContent = serverViewerSet === null ? '조회용 비밀번호: 확인 중…'
+      : serverViewerSet ? '조회용 비밀번호: 설정됨' : '조회용 비밀번호: 없음';
+  }
+  function saveViewerPassword(newViewerPw){
+    var admin = document.getElementById('viewerAdminPwInput').value;
+    if(!admin){ showToast('관리 비밀번호를 입력해 주세요'); return; }
+    if(!API_URL){ showToast('서버에 연결된 상태에서만 설정할 수 있습니다'); return; }
+    callServer('setViewerPassword', { viewerPassword: newViewerPw }, admin, function(res){
+      if(!res){ showToast('저장하지 못했습니다: 서버에 연결할 수 없습니다'); return; }
+      if(!res.ok){
+        var msg = res.error === 'wrong password' ? '관리 비밀번호가 일치하지 않습니다'
+          : res.error === 'password too short' ? '조회용 비밀번호는 4자 이상이어야 합니다'
+          : res.error === 'same as admin' ? '관리 비밀번호와 다르게 정해 주세요'
+          : res.error === 'unknown action' ? '서버(Code.gs)를 새 버전으로 재배포해야 쓸 수 있습니다'
+          : (res.error || '알 수 없는 오류');
+        showToast('저장하지 못했습니다: ' + msg);
+        return;
+      }
+      serverViewerSet = !!newViewerPw;
+      refreshViewerStatus();
+      document.getElementById('viewerAdminPwInput').value = '';
+      document.getElementById('viewerPwInput').value = '';
+      showToast(newViewerPw ? '조회용 비밀번호를 저장했습니다' : '조회용 비밀번호를 해제했습니다');
+    });
+  }
+  document.getElementById('viewerPwSaveBtn').addEventListener('click', function(){
+    var v = document.getElementById('viewerPwInput').value;
+    if(!v){ showToast('새 조회용 비밀번호를 입력해 주세요'); return; }
+    if(v.length < 4){ showToast('조회용 비밀번호는 4자 이상이어야 합니다'); return; }
+    saveViewerPassword(v);
+  });
+  document.getElementById('viewerPwClearBtn').addEventListener('click', function(){
+    saveViewerPassword('');
   });
 
   document.getElementById('changePwSaveBtn').addEventListener('click', function(){
@@ -1667,7 +1731,7 @@
       }
       callServer('changePassword', { newPassword: np }, cur, function(res){
         if(res && !res.ok){
-          showToast('비밀번호 변경에 실패했습니다: ' + (res.error === 'wrong password' ? '현재 비밀번호가 일치하지 않습니다' : (res.error || '알 수 없는 오류')));
+          showToast('비밀번호 변경에 실패했습니다: ' + (res.error === 'wrong password' ? '현재 비밀번호가 일치하지 않습니다' : res.error === 'same as viewer' ? '조회용 비밀번호와 다르게 정해 주세요' : (res.error || '알 수 없는 오류')));
           return;
         }
         setPassword(np);
@@ -2985,13 +3049,13 @@
      * 반드시 확인한다 — 확인을 건너뛰면 서버가 잠깐 죽은 사이에 아무
      * 비밀번호로나 결과 탭이 열려버린다. */
     function offline(){
-      checkPassword(password, function(ok){ onDone(ok ? {} : null); });
+      checkPassword(password, function(ok){ onDone(ok ? {} : null, 'admin'); });
     }
     if(!API_URL){ offline(); return; }
     callServer('getResults', {}, password, function(res){
       if(!res){ offline(); return; }               // 연결 실패
       if(!res.ok || !res.data){ onDone(null); return; }
-      onDone(res.data.evaluations || {});
+      onDone(res.data.evaluations || {}, res.data.role === 'viewer' ? 'viewer' : 'admin');
     });
   }
 
@@ -3021,6 +3085,11 @@
     }
     document.getElementById('resultsLockView').style.display = 'none';
     document.getElementById('resultsContent').style.display = 'block';
+    // 조회용 비밀번호로 열었으면 지우는 버튼은 아예 보여주지 않는다 (서버도 거절한다)
+    var viewer = resultsRole === 'viewer';
+    document.getElementById('bulkPwBtn').style.display = viewer ? 'none' : '';
+    document.getElementById('resultsClearBtn').style.display = viewer ? 'none' : '';
+    document.getElementById('resultsViewerBadge').style.display = viewer ? '' : 'none';
     renderResultsList(currentResultsGrade);
   }
 
@@ -3033,13 +3102,14 @@
     /* 예전에는 화면만 열고 점수는 이미 브라우저에 있었다. 이제는 서버가
      * 비밀번호를 확인한 뒤에야 점수를 내려주므로, 잠금 해제와 데이터
      * 수신이 같은 요청에서 일어난다. */
-    fetchResults(pw, function(evaluations){
+    fetchResults(pw, function(evaluations, role){
       if(evaluations === null){
         showToast('비밀번호가 일치하지 않습니다');
         return;
       }
       resultsEvaluations = evaluations;
       resultsPassword = pw;
+      resultsRole = role;
       resultsUnlocked = true;
       renderResultsTab();
     });
@@ -3145,7 +3215,7 @@
       doneMark.textContent = submitted ? '✓' : (hasPw ? '비번만' : '—');
       tdDone.appendChild(doneMark);
       // 지울 것이 있는 학생에게만 버튼을 붙인다 (제출했거나 비밀번호를 만든 학생)
-      if(submitted || hasPw){
+      if((submitted || hasPw) && resultsRole !== 'viewer'){
         var resetBtn = document.createElement('button');
         resetBtn.type = 'button';
         resetBtn.className = 'submit-reset-btn';
@@ -3463,7 +3533,7 @@
       : '이 학생은 아직 평가용 비밀번호를 만들지 않았습니다.';
     body.appendChild(pwNote);
 
-    if(hasPassword(student.studentId)){
+    if(hasPassword(student.studentId) && resultsRole !== 'viewer'){
       var resetPwBtn = document.createElement('button');
       resetPwBtn.type = 'button';
       resetPwBtn.className = 'ghost-btn';
