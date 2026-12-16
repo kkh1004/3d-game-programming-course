@@ -810,7 +810,7 @@
    *
    * 커밋 메시지 끝에도 같은 값을 (v1.1) 형식으로 붙인다.
    * ============================================================ */
-  var APP_VERSION = '1.9';
+  var APP_VERSION = '1.10';
 
   var ROLES = ['기획', '아트', '개발'];
   var INDIVIDUAL_GRADES = ['2', '3'];
@@ -937,10 +937,18 @@
   var pendingWrites = 0;      // 응답을 기다리는 저장 요청 수
   var writeEpoch = 0;         // 저장 요청이 시작·끝날 때마다 1씩 오른다
   var BUSY_RETRY_DELAYS = [1500, 3500];
+  /* v1.10 — 응답을 아예 못 받았을 때(구글 쪽 일시 과부하·순간 끊김)도 조용히 다시 보낸다.
+   * 다시 보내면 결과가 달라지는 동작은 제외한다:
+   *   changePassword(이미 바뀌었으면 옛 비밀번호가 틀림), resetStudentPassword·
+   *   clearStudentEvaluation(이미 지워졌으면 오류로 보임).
+   * setStudentPassword 는 재시도하되 "이미 있음"을 화면 쪽에서 따로 확인한다. */
+  var NET_RETRY_DELAYS = [1500, 3500];
+  var NO_NET_RETRY = { changePassword: true, resetStudentPassword: true, clearStudentEvaluation: true };
 
-  function callServer(action, payload, password, onDone, attempt){
+  function callServer(action, payload, password, onDone, attempt, netAttempt){
     if(!API_URL){ onDone(null); return; }
     attempt = attempt || 0;
+    netAttempt = netAttempt || 0;
     var mySeq = ++sendSeq;
     pendingWrites++;
     writeEpoch++;
@@ -966,7 +974,7 @@
           pendingWrites++;   // 다시 보내기 전까지 폴링이 옛 상태로 덮지 않게
           setTimeout(function(){
             pendingWrites--;
-            callServer(action, payload, password, onDone, attempt + 1);
+            callServer(action, payload, password, onDone, attempt + 1, netAttempt);
           }, BUSY_RETRY_DELAYS[attempt]);
           return;
         }
@@ -984,6 +992,17 @@
       })
       .catch(function(){
         finish();
+        if(!NO_NET_RETRY[action] && netAttempt < NET_RETRY_DELAYS.length){
+          pendingWrites++;   // 다시 보내기 전까지 폴링이 옛 상태로 덮지 않게
+          setTimeout(function(){
+            pendingWrites--;
+            callServer(action, payload, password, function(res){
+              if(res) res.retried = true;   // 앞선 요청이 실제로는 처리됐을 수 있음을 알린다
+              onDone(res);
+            }, attempt, netAttempt + 1);
+          }, NET_RETRY_DELAYS[netAttempt]);
+          return;
+        }
         showToast('서버에 연결하지 못했습니다');
         onDone(null);
       });
@@ -1012,8 +1031,18 @@
    * 서버 상태 동기화 — 최초 1회 + 주기적 폴링으로 다른 사람의
    * 팀 배정/평가 변경을 실시간에 가깝게 반영한다.
    * ============================================================ */
-  var POLL_INTERVAL_MS = 5000;
-  var HIDDEN_POLL_FACTOR = 4;   // 화면이 가려져 있을 땐 20초에 한 번만
+  /* v1.10 — 서버 부담 줄이기. 예전에는 켜 둔 모든 화면이 5초마다 물어봐서
+   * 수업 시간에 수십 명이 몰리면 Apps Script 동시 실행 한도를 넘었다
+   * (학생 화면에 "서버에 연결할 수 없습니다"). 지금은 화면에 따라 간격을 다르게 둔다.
+   *   팀 배정 탭 10초 · 명단/결과 탭 20초 · 기여도 평가 탭 60초
+   *   다른 탭에 가려졌거나 3분 넘게 아무 조작이 없으면 60초 */
+  var POLL_TICK_MS = 2500;                // 이 간격으로 "물어볼 때가 됐나"만 확인한다
+  var POLL_TEAM_MS = 10000;
+  var POLL_DEFAULT_MS = 20000;
+  var POLL_SLOW_MS = 60000;
+  var IDLE_AFTER_MS = 3 * 60 * 1000;
+  var lastPollAt = 0;
+  var lastActivityAt = Date.now();
   var lastStateJson = '';
 
   // 모달이 열려 있거나 평가 입력 중이면 화면을 새로 그리지 않는다
@@ -1067,6 +1096,7 @@
     if(!API_URL) return;
     if(retriesLeft === undefined) retriesLeft = 2;
     var epochAtStart = writeEpoch;
+    lastPollAt = Date.now();
     setBusy(true);
     fetch(API_URL + '?action=state')
       .then(function(r){ return r.json(); })
@@ -1087,14 +1117,31 @@
       });
   }
 
-  // 화면이 가려져 있으면(다른 탭 등) 요청 횟수를 줄이되 완전히 멈추지는 않는다
-  var pollTick = 0;
+  function currentPollInterval(){
+    if(document.hidden) return POLL_SLOW_MS;
+    if(Date.now() - lastActivityAt > IDLE_AFTER_MS) return POLL_SLOW_MS;
+    var activeBtn = document.querySelector('.top-tab-btn.active');
+    var tab = activeBtn ? activeBtn.dataset.tab : 'upload';
+    if(tab === 'team') return POLL_TEAM_MS;
+    if(tab === 'eval') return POLL_SLOW_MS;   // 학생은 비밀번호·제출 때만 서버와 주고받으면 된다
+    return POLL_DEFAULT_MS;
+  }
+
+  // 일정 간격으로 불려서, 물어볼 때가 됐을 때만 서버에 요청한다
+  function pollTick(){
+    if(Date.now() - lastPollAt >= currentPollInterval()) pollServer();
+  }
+
+  // 화면으로 돌아오거나 조작을 다시 시작했을 때 — 너무 잦지 않게 바로 한 번 확인
+  function pollSoon(){
+    if(Date.now() - lastPollAt >= 3000) pollServer();
+  }
+
   function pollServer(){
     if(!API_URL) return;
-    pollTick++;
-    if(document.hidden && (pollTick % HIDDEN_POLL_FACTOR) !== 0) return;
     if(uiBusy()) return;
     if(pendingWrites > 0) return;            // 내 저장 응답이 오면 그걸로 맞춘다
+    lastPollAt = Date.now();
     var epochAtStart = writeEpoch;
     fetch(API_URL + '?action=state')
       .then(function(r){ return r.json(); })
@@ -2622,13 +2669,44 @@
       showToast('학번과 이름을 모두 입력해 주세요');
       return;
     }
-    var student = state.roster.filter(function(s){ return s.studentId === sid && s.name === name; })[0];
-    if(!student){
-      showToast('학번과 이름이 일치하는 학생을 찾을 수 없습니다');
-      return;
-    }
-    showEvalPwView(student);
+    /* v1.10 — 평가 탭은 자동 조회를 드물게 하므로, 조회 버튼을 누를 때 최신 상태를
+     * 한 번 받아서 판단한다 (방금 열린 평가, 방금 만든·초기화된 비밀번호 반영).
+     * 받아오지 못하면 가지고 있는 상태로 그대로 진행한다. */
+    var btn = this;
+    btn.disabled = true;
+    fetchLatestState(function(){
+      btn.disabled = false;
+      var student = state.roster.filter(function(s){ return s.studentId === sid && s.name === name; })[0];
+      if(!student){
+        showToast('학번과 이름이 일치하는 학생을 찾을 수 없습니다');
+        return;
+      }
+      showEvalPwView(student);
+    });
   });
+
+  // 최신 공개 상태를 한 번 받아 반영한 뒤 onDone() — 실패해도 onDone 은 부른다
+  function fetchLatestState(onDone){
+    if(!API_URL || pendingWrites > 0){ onDone(); return; }
+    var epochAtStart = writeEpoch;
+    lastPollAt = Date.now();
+    var done = false;
+    function finishOnce(){ if(!done){ done = true; onDone(); } }
+    var timer = setTimeout(finishOnce, 8000);   // 너무 늦으면 기다리지 않는다
+    fetch(API_URL + '?action=state')
+      .then(function(r){ return r.json(); })
+      .then(function(res){
+        clearTimeout(timer);
+        if(res && res.ok && res.state && writeEpoch === epochAtStart && pendingWrites === 0){
+          noteHint(res);
+          state = normalizeState(res.state);
+          saveState();
+          markStateSynced();
+        }
+        finishOnce();
+      })
+      .catch(function(){ clearTimeout(timer); finishOnce(); });
+  }
 
   function showEvalPwView(student){
     evalStudent = student;
@@ -2681,6 +2759,23 @@
       var student = evalStudent;
       callServer('setStudentPassword',
         { studentId: student.studentId, name: student.name, password: pw }, null, function(res){
+          /* v1.10 — 첫 요청이 서버에 저장됐는데 응답만 못 받고 다시 보낸 경우,
+           * 두 번째 요청은 "이미 있음"이 된다. 방금 입력한 비밀번호로 본인 확인이
+           * 되면 내가 만든 것이므로 정상 완료로 이어간다. */
+          if(res && !res.ok && res.error === 'password exists' && res.retried){
+            callServer('getMyEvaluation', { studentId: student.studentId, password: pw }, null, function(res3){
+              if(res3 && res3.ok){
+                evalPassword = pw;
+                // 화면을 다시 그리지 않고 상태만 최신으로 (평가 입력 화면이 닫히지 않게)
+                fetchLatestState(function(){});
+                showToast('비밀번호를 만들었습니다');
+                renderEvalRating(student, (res3.data && res3.data.scores) || {});
+              } else {
+                showToast('비밀번호를 만들지 못했습니다: 이미 비밀번호가 있습니다. 다시 조회해 주세요');
+              }
+            });
+            return;
+          }
           if(!res || !res.ok){
             var why = !res ? '서버에 연결할 수 없습니다'
               : res.error === 'password exists' ? '이미 비밀번호가 있습니다. 다시 조회해 주세요'
@@ -3417,11 +3512,19 @@
   /* 다른 사람이 바꾼 팀 배정·평가를 주기적으로 받아온다.
    * 탭이 백그라운드일 때는 쉬고, 다시 보일 때 즉시 한 번 확인한다. */
   if(API_URL){
-    setInterval(pollServer, POLL_INTERVAL_MS);
+    setInterval(pollTick, POLL_TICK_MS);
     document.addEventListener('visibilitychange', function(){
-      if(!document.hidden) pollServer();
+      if(!document.hidden) pollSoon();
     });
-    window.addEventListener('focus', pollServer);
+    window.addEventListener('focus', pollSoon);
+    // 조작이 있으면 "쉬는 중"을 풀고, 오래 쉬었다 돌아온 경우엔 바로 한 번 확인한다
+    ['pointerdown', 'keydown', 'touchstart'].forEach(function(ev){
+      document.addEventListener(ev, function(){
+        var wasIdle = Date.now() - lastActivityAt > IDLE_AFTER_MS;
+        lastActivityAt = Date.now();
+        if(wasIdle) pollSoon();
+      }, true);
+    });
   }
 })();
 </script>
