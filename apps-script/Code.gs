@@ -12,8 +12,9 @@
  * 코드를 고친 뒤에는 반드시 "배포 관리 > 편집 > 버전: 새 버전"으로 다시
  * 배포해야 바뀐 내용이 반영됩니다. (URL은 그대로 유지됩니다)
  *
- * 데이터는 스크립트가 자동 생성한 구글 시트 1칸에 JSON 문자열로 저장됩니다.
- *   A1 = 상태 JSON / B1 = 교수 비밀번호
+ * 데이터는 스크립트가 자동 생성한 구글 시트에 JSON 문자열로 저장됩니다.
+ *   A열 1행부터 = 상태 JSON 을 4만 자씩 나눈 조각 (앞에 '~') / B1 = 교수 비밀번호
+ *   (한 칸 5만 자 한도 때문에 나눠 저장한다 — readStateText / writeStateText)
  *
  * ⚠️ 공개 범위
  *   doGet 과 doPost 는 publicState() 를 거친 데이터만 내려줍니다.
@@ -105,9 +106,55 @@ function getSheet() {
   return sheet;
 }
 
+/* ============================================================
+ * 저장 칸 나누기 (2026-12-16)
+ *
+ * 구글 시트 한 칸에는 5만 글자까지만 들어간다. 예전에는 상태 JSON 전체를
+ * A1 한 칸에 넣었는데, 명단·팀·비밀번호·평가가 쌓여 한도에 닿자 새 비밀번호와
+ * 새 평가 저장이 실패했다 (학생 화면: "서버에 연결할 수 없습니다").
+ *
+ * 이제 JSON 문자열을 STORE_CHUNK 글자씩 잘라 A열 1행부터 차례로 저장하고,
+ * 읽을 때 빈 칸이 나올 때까지 이어 붙인다. B1(교수 비밀번호)은 그대로다.
+ * 각 조각 앞에는 '~' 를 붙인다 — 조각이 숫자나 '=' 로 시작하면 시트가
+ * 숫자·수식으로 바꿔 버리기 때문이다. 읽을 때 떼어낸다.
+ * '~' 가 없는 A1 은 예전 방식(한 칸 저장)이므로 그대로 읽는다 → 자동 이관.
+ * ============================================================ */
+var STORE_CHUNK = 40000;
+var CHUNK_MARK = '~';
+
+function readStateText(sheet) {
+  var last = sheet.getLastRow();
+  if (last < 1) return '';
+  var values = sheet.getRange(1, 1, last, 1).getValues();
+  var parts = [];
+  for (var i = 0; i < values.length; i++) {
+    var v = values[i][0];
+    if (v === '' || v === null) break;
+    v = String(v);
+    if (v.charAt(0) === CHUNK_MARK) v = v.substring(1);
+    else if (i > 0) break;   // 예전 방식이면 A1 하나뿐이다
+    parts.push(v);
+  }
+  return parts.join('');
+}
+
+function writeStateText(sheet, text) {
+  var rows = [];
+  for (var i = 0; i < text.length; i += STORE_CHUNK) {
+    rows.push([CHUNK_MARK + text.substring(i, i + STORE_CHUNK)]);
+  }
+  if (!rows.length) rows.push([CHUNK_MARK]);
+  var range = sheet.getRange(1, 1, rows.length, 1);
+  range.setNumberFormat('@');
+  range.setValues(rows);
+  // 전보다 조각 수가 줄었으면 남은 옛 조각을 지운다
+  var last = sheet.getLastRow();
+  if (last > rows.length) sheet.getRange(rows.length + 1, 1, last - rows.length, 1).clearContent();
+}
+
 function readStore() {
   var sheet = getSheet();
-  var raw = sheet.getRange('A1').getValue();
+  var raw = readStateText(sheet);
   var state;
   try {
     state = raw ? JSON.parse(raw) : emptyState();
@@ -196,7 +243,7 @@ function sortTeams(gd) {
 
 function writeStore(state, password) {
   var sheet = getSheet();
-  sheet.getRange('A1').setValue(JSON.stringify(state));
+  writeStateText(sheet, JSON.stringify(state));
   if (password) sheet.getRange('B1').setValue(password);
 }
 

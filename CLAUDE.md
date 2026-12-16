@@ -43,7 +43,7 @@
 | 경로 | 소속 | 설명 |
 |---|---|---|
 | `docs/00-이어서-작업하기.md` | 공용 | **작업 진행 상황·인계 문서. 작업을 마칠 때 갱신한다** |
-| `apps-script/Code.gs` | index3 전용 | 팀 관리 공유 데이터 백엔드 (약 630줄) |
+| `apps-script/Code.gs` | index3 전용 | 팀 관리 공유 데이터 백엔드 (약 670줄). 상태 JSON 을 시트 A열에 4만 자씩 나눠 저장한다(한 칸 5만 자 한도) |
 | `apps-script/Timetable.gs` | index4 전용 | 시간표 공유 데이터 백엔드 (216줄) |
 | `apps-script/Phonebook.gs` | index6 전용 | 전화번호부 데이터 백엔드. **전화번호는 이 서버의 시트에만 있고 저장소에는 없다** |
 | `img/favicon.png` | 공용 | 파비콘 |
